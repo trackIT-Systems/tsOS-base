@@ -14,6 +14,7 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 ### Fixed
 
 - A device that rejoins the hotspot gets an address within seconds instead of after minutes. It asks to keep the address it had before; the hotspot's dnsmasq ignored such requests without logging them when it had no lease for the device (lease expired after 1 h, lost in a power cut, or a reinstalled station), and the device only asked for a new address after its own timeout (a Mac took over 2 minutes). dnsmasq now runs with `dhcp-authoritative` (new `etc/NetworkManager/dnsmasq-shared.d/10-tsos-dhcp-authoritative.conf`) and answers them right away ([#58](https://github.com/trackIT-Systems/tsOS-base/issues/58))
+- Hotspot is WPA2-only again (`proto=rsn`, was WPA/WPA2 mixed mode, flagged as insecure by macOS and refused by some Android clients). A NetworkManager dispatcher script (`90-hotspot-wpa2`) drops the `WPA-PSK-SHA256` key management NetworkManager adds without PMF, which firmware without PMF support (Raspberry Pi 3 B) cannot advertise ([#17](https://github.com/trackIT-Systems/tsOS-base/issues/17), [#19](https://github.com/trackIT-Systems/tsOS-base/issues/19), [#57](https://github.com/trackIT-Systems/tsOS-base/issues/57))
 
 ## [2026.9.1] - 2026-09-16
 
