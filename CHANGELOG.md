@@ -10,6 +10,7 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 ### Changed
 
 - Build with pimod v0.9.2 (Docker image, GitHub Action, and pidiff)
+- NetworkManager ignores the ECM interface of the Quectel EC200A (`2c7c:6005`, new `70-quectel-ec200a-nm-unmanaged.rules`): ModemManager connects it over PPP, and DHCP on the ECM interface left a dead default route via the modem's internal router
 
 ### Fixed
 
