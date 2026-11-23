@@ -11,6 +11,10 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 - Build with pimod v0.9.2 (Docker image, GitHub Action, and pidiff)
 
+### Fixed
+
+- A device that rejoins the hotspot gets an address within seconds instead of after minutes. It asks to keep the address it had before; the hotspot's dnsmasq ignored such requests without logging them when it had no lease for the device (lease expired after 1 h, lost in a power cut, or a reinstalled station), and the device only asked for a new address after its own timeout (a Mac took over 2 minutes). dnsmasq now runs with `dhcp-authoritative` (new `etc/NetworkManager/dnsmasq-shared.d/10-tsos-dhcp-authoritative.conf`) and answers them right away ([#58](https://github.com/trackIT-Systems/tsOS-base/issues/58))
+
 ## [2026.9.1] - 2026-09-16
 
 ### Added
