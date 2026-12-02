@@ -1,4 +1,4 @@
-FROM https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-09-15/2026-09-15-raspios-trixie-arm64-lite.img.xz
+FROM https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-11-30/2026-11-30-raspios-trixie-arm64-lite.img.xz
 TO "tsOS-base-arm64.img"
 PUMP 500M
 
@@ -355,7 +355,7 @@ EOF
 
 # Install the WittyPi RTC driver and overlay, prebuilt by the wittypi4 release.
 # Fails if the release has no module for an installed kernel (e.g. after a kernel bump).
-RUN curl -fsSL -o /tmp/wittypi4-modules.tar.gz https://github.com/trackIT-Systems/wittypi4/releases/download/0.2.0/rtc-pcf85063-wittypi4-modules.tar.gz
+RUN curl -fsSL -o /tmp/wittypi4-modules.tar.gz https://github.com/trackIT-Systems/wittypi4/releases/download/0.2.1/rtc-pcf85063-wittypi4-modules.tar.gz
 # Unpack aside, not into /: the archive's lib/ would replace the /lib -> usr/lib symlink.
 RUN mkdir /tmp/wittypi4
 RUN tar -xzf /tmp/wittypi4-modules.tar.gz -C /tmp/wittypi4
