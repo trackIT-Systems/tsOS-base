@@ -5,7 +5,10 @@ services:
     tty: true
     volumes:
       - .:/tsOS-base
+      # pimod's download cache, shared by all tsOS repos (see docs/build.md, "Download cache")
+      - ${HOME}/.cache/pimod:/var/cache/pimod
     working_dir: /tsOS-base
     environment:
+      - PIMOD_CACHE=/var/cache/pimod
       - IMG
     command: pimod.sh tsOS-base.Pifile

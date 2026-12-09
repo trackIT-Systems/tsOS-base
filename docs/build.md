@@ -54,13 +54,13 @@ docker-compose run --rm pimod pimod.sh tsOS-base-armhf.Pifile
 
 ### Download cache
 
-pimod keeps downloads in `.cache/` in the repository (gitignored), so a rebuild only downloads what changed:
+[docker-compose.yml](../docker-compose.yml) mounts `~/.cache/pimod` on the host as pimod's cache (`PIMOD_CACHE=/var/cache/pimod`). The variant repos (tsOS-vhf, tsOS-fsk, tsOS-audio) mount the same directory on main, so builds of all of them share their downloads, and a rebuild only downloads what changed:
 
-- `.cache/downloads.raspberrypi.com/...`: the base image from `FROM`
-- `.cache/github.com/...`: release files installed with `INSTALL <url>`, keyed by URL
-- `.cache/mounts/var/cache/apt/archives`, `.cache/mounts/root/.cache/pip`: apt's and pip's downloads, bind mounted into the image by `CACHE` and unmounted by `UNCACHE` before the cleanup at the end of the Pifile
+- `~/.cache/pimod/downloads.raspberrypi.com/...`: the base image from `FROM`
+- `~/.cache/pimod/github.com/...`: release files installed with `INSTALL <url>`, and the variants' tsOS-base release from `FROM`, keyed by URL
+- `~/.cache/pimod/mounts/var/cache/apt/archives`, `~/.cache/pimod/mounts/root/.cache/pip`: apt's and pip's downloads, bind mounted into the image by `CACHE` and unmounted by `UNCACHE` before the cleanup at the end of the Pifile
 
-Cleanup steps such as `apt-get clean` must stay after `UNCACHE`, as they would otherwise clear the cache. Two builds sharing `.cache/` must not run at the same time (apt locks its archives directory). The cache grows without limit; delete `.cache/mounts` to clear it.
+Cleanup steps such as `apt-get clean` must stay after `UNCACHE`, as they would otherwise clear the cache. Two builds sharing the cache must not run at the same time, in this or another tsOS repository (apt locks its archives directory). The cache grows without limit; delete `~/.cache/pimod/mounts` to clear the package cache.
 
 In CI, the cache starts empty on every run.
 

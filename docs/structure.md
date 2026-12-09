@@ -68,7 +68,7 @@ Custom compiled binaries:
 
 - `tsOS-base-arm64.img` - Final arm64 image
 - `tsOS-base-armhf.img` - Final armhf image
-- `.cache/` - Cached base images (created by pimod)
+- `~/.cache/pimod/` - pimod's download cache, outside the repository and shared by all tsOS repos (see [build.md](build.md), "Download cache")
 
 ## Git Submodules
 
