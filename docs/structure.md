@@ -85,7 +85,7 @@ FileBrowser Quantum is downloaded at build time and installed to `/usr/bin/fileb
 ## Build Artifacts
 
 - `tsOS-base-arm64.img` - Final arm64 image
-- `.cache/` - Cached base images (created by pimod)
+- `~/.cache/pimod/` - pimod's download cache, outside the repository and shared by all tsOS repos (see [build.md](build.md), "Download cache")
 
 ## Git Submodules
 

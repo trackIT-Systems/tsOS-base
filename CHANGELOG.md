@@ -109,7 +109,7 @@ their previous model and are not patched; every device is reinstalled from scrat
 - Install `uhubctl` from apt instead of building the git submodule
 - Raspberry Pi OS Lite base image updated to 2026-09-15 (Trixie, kernel 6.18)
 - Build with pimod v0.11.0 (Docker image, GitHub Action, and pidiff)
-- Local builds keep apt's and pip's downloads and the release files in pimod's cache (`.cache/`, pimod's `CACHE` and `INSTALL` from a URL), so a rebuild only downloads what changed. See [docs/build.md](docs/build.md), "Download cache"
+- Local builds keep apt's and pip's downloads and the release files in pimod's cache (pimod's `CACHE` and `INSTALL` from a URL), so a rebuild only downloads what changed. The cache is `~/.cache/pimod` on the host, shared with tsOS-vhf, tsOS-fsk and tsOS-audio. See [docs/build.md](docs/build.md), "Download cache"
 - WittyPi RTC driver and overlay installed prebuilt from the `wittypi4` 0.2.0 release (tsschedule no longer ships the kernel driver); the overlay now also provides shutdown (GPIO4) and SYSUP (GPIO17), replacing the `gpio-shutdown` and `gpio-led` overlays. No DKMS or compiler in the image; the `wittypi4` submodule and the unused `i2cdevice` package are dropped
 - Updated `tsconfig` (saving configuration no longer deploys automatically; save and deploy are separate actions)
 - Replaced File Browser with FileBrowser Quantum v1.5.6-stable (same `/data/files` URLs, no-auth)
