@@ -74,6 +74,7 @@ and the gate is the same whether the caller is `tsconfig.service` or an interact
 | Logs (full journal) | membership in `systemd-journal` (journald gates reads by file permission) | [tsOS-base.Pifile](../tsOS-base.Pifile) |
 | Network management | polkit: every `org.freedesktop.NetworkManager.*` action for group `netdev` | [10-tsos-netdev.rules](../etc/polkit-1/rules.d/10-tsos-netdev.rules) |
 | Modem location sources (GNSS on/off, serving cell) | polkit `org.freedesktop.ModemManager1.Location` and `.Device.Control`, `subject.user == "pi"` | [40-tsos-modemmanager-location.rules](../etc/polkit-1/rules.d/40-tsos-modemmanager-location.rules) |
+| Flashing USB disks, rpiboot (tsflash) | membership in `tsflash` (udev sets the device group) | [70-tsflash.rules](../etc/udev/rules.d/70-tsflash.rules) |
 | Config write/delete/stat, overlay wipe, GSM field removal | `pkexec` + custom polkit action for one executable | [30-tsos-privileged.rules](../etc/polkit-1/rules.d/30-tsos-privileged.rules), [tsconfig-privileged](../usr/local/sbin/tsconfig-privileged) |
 
 ### Units
@@ -106,6 +107,19 @@ about a denial before a success response, then runs `systemctl reboot` from an i
 `tsconfig` manages. One exception is root-mediated: clearing a cellular connection's GSM
 password/PIN means editing netplan's YAML in root-owned `/etc/netplan` (`unset-gsm-fields`).
 
+### Flashing (tsflash)
+
+tsflash runs as `pi`, not as root. It takes any image path and any target device, so running it
+as root (sudo or `pkexec`) would let `pi` flash its own SD card or copy root-only files onto a
+stick. Instead, [70-tsflash.rules](../etc/udev/rules.d/70-tsflash.rules) gives group `tsflash`
+read/write on USB-attached whole disks and on Raspberry Pis in USB boot mode (rpiboot). The SD
+card and its partitions stay `root:disk`, and a USB disk named by the kernel's `root=` (a
+station booted from USB) is left out as well. Anyone with a `pi` shell can overwrite any other USB
+disk attached to the station.
+
+tsflash cannot unmount as `pi`: a stick that is mounted (by devmon, which tsflash refuses to run
+next to, or by hand as root) fails to flash.
+
 ### `tsconfig-privileged` via `pkexec`
 
 Operations with no D-Bus service to attach to go through a
@@ -136,7 +150,7 @@ is `app.privileged.ops`'s. Notes:
   disables `userconfig.service` (so later files would be ignored), and it resets the shell to bash
   (`RPi-Distro/userconf-pi` commit `e58fd5ca`). Without a file the service does nothing; there is no
   interactive dialog.
-- **Groups:** removed from `sudo` and `adm`; member of `netdev` and `systemd-journal`.
+- **Groups:** removed from `sudo` and `adm`; member of `netdev`, `systemd-journal` and `tsflash`.
 - **SSH keys:** `pi` accepts its own `~/.ssh/authorized_keys` (operator keys, also edited in
   tsconfig) and `/boot/firmware/authorized_keys` (config bundles, the SD card), which sshd reads
   in place - `Match User pi` in

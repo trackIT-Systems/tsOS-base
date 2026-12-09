@@ -1,0 +1,21 @@
+# Lets the tsflash group (pi, see tsOS-base.Pifile) run tsflash without root - see
+# docs/security.md, "Flashing (tsflash)". tsflash takes any image and any device as arguments, so
+# it is not granted root (sudo/pkexec); the devices it may write are granted instead:
+#
+# * USB-attached whole disks (USB sticks, SD card readers): /dev/sdX, group tsflash instead of
+#   disk. Partitions keep the default, tsflash writes the whole disk. The SD card stays disk-only:
+#   write access to it is root. So is a USB disk the system booted from, which is skipped: the
+#   kernel's root= names its partition either as /dev/sdXN or as PARTUUID=<table uuid>-NN.
+# * Raspberry Pi boards in USB boot mode for rpiboot (Broadcom 0a5c: 2763/2764 Pi Zero/1-3/CM1-3,
+#   2711 CM4, 2712 CM5), which it opens through libusb.
+#
+# Must run after 60-persistent-storage.rules, which sets ID_BUS and ID_PART_TABLE_UUID. After
+# changing this file on a running system: udevadm control --reload; udevadm trigger
+ACTION=="remove", GOTO="tsflash_end"
+
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="usb", PROGRAM=="/usr/bin/grep -q -e root=/dev/%k -e root=PARTUUID=$env{ID_PART_TABLE_UUID}- /proc/cmdline", GOTO="tsflash_end"
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_BUS}=="usb", GROUP="tsflash", MODE="0660"
+
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0a5c", ATTR{idProduct}=="2763|2764|2711|2712", GROUP="tsflash", MODE="0660"
+
+LABEL="tsflash_end"

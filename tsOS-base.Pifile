@@ -249,6 +249,10 @@ RUN sh -c 'deluser pi adm || true'
 # Full journal read access - journald gates this by group, not polkit (see docs/security.md).
 RUN usermod -aG systemd-journal pi
 
+# tsflash as pi: 70-tsflash.rules gives this group USB disks and rpiboot devices (see docs/security.md).
+RUN addgroup --system tsflash
+RUN usermod -aG tsflash pi
+
 # root's password is a build-time secret via TSOS_ROOT_PASSWORD, never
 # committed here - see docs/security.md, "Root password (build-time, optional)".
 # Setting one also enables password SSH for root, which is key-only otherwise.
@@ -435,7 +439,7 @@ RUN python3 -m pip install --no-deps -e /usr/local/src/tsupdate
 RUN systemctl enable tsupdate
 
 # install tsflash (rich: same story as httpx above - it used to arrive via samba's Recommends)
-RUN apt-get install -y python3-tqdm python3-rich
+RUN apt-get install -y python3-rich
 RUN python3 -m pip install --no-deps -e /usr/local/src/tsflash
 
 # enable devmon
