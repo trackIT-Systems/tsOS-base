@@ -2,10 +2,9 @@
 Description=Monitor for timesync synchronization file
 
 [Path]
+# Starts chrony-wait-stop.service once; the service stays active (RemainAfterExit), so the
+# path unit does not trigger it again while the file exists.
 PathExists=/run/systemd/timesync/synchronized
-# Rate limit: allow max 1 triggers per 10 seconds
-TriggerLimitIntervalSec=10s
-TriggerLimitBurst=1
 
 [Install]
 WantedBy=multi-user.target
