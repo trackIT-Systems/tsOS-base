@@ -11,6 +11,7 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 - Build with pimod v0.9.2 (Docker image, GitHub Action, and pidiff)
 - NetworkManager ignores the ECM interface of the Quectel EC200A (`2c7c:6005`, new `70-quectel-ec200a-nm-unmanaged.rules`): ModemManager connects it over PPP, and DHCP on the ECM interface left a dead default route via the modem's internal router
+- The data partition (`datafs`) is created with MBR type 7 instead of `c`, so macOS mounts it. Only newly flashed cards are affected ([#63](https://github.com/trackIT-Systems/tsOS-base/issues/63))
 
 ### Fixed
 
