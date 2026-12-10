@@ -1,10 +1,14 @@
 [Unit]
 Description=tsOS Configuration Manager - BLE GATT Gateway
 After=network.target bluetooth.target tsconfig.service
+# Wants, not Requires: restarting tsconfig must not take the BLE gateway (and its connections) down
 Wants=bluetooth.target tsconfig.service
-Requires=tsconfig.service
 
 [Service]
+# The gateway reports readiness and pings the watchdog while it is registered with BlueZ
+Type=notify
+NotifyAccess=main
+WatchdogSec=60
 Nice=10
 User=pi
 Group=pi
@@ -17,4 +21,3 @@ StandardError=journal
 
 [Install]
 WantedBy=multi-user.target
-
