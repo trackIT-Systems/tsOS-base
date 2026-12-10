@@ -9,7 +9,9 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ### Changed
 
-- Build with pimod v0.9.4 (Docker image, GitHub Action, and pidiff)
+- Build with pimod v0.11.0 (Docker image, GitHub Action, and pidiff)
+- Local builds keep apt's and pip's downloads and the release files in pimod's cache (`.cache/`, pimod's `CACHE` and `INSTALL` from a URL), so a rebuild only downloads what changed. See [docs/build.md](docs/build.md), "Download cache"
+- Release files (FileBrowser, gitui) are downloaded by pimod's `INSTALL` on the build host instead of `curl`/`wget` in the image
 - NetworkManager ignores the ECM interface of the Quectel EC200A (`2c7c:6005`, new `70-quectel-ec200a-nm-unmanaged.rules`): ModemManager connects it over PPP, and DHCP on the ECM interface left a dead default route via the modem's internal router
 - bluetoothd runs with `--experimental` (new drop-in `bluetooth.service.d/tsos-experimental.conf`), so BLE clients can scan passively through BlueZ's AdvertisementMonitor API. Active scans get no scan responses while the hotspot is up, so chargers that only send connectable adverts were not found ([#60](https://github.com/trackIT-Systems/tsOS-base/issues/60))
 - The data partition (`datafs`) is created with MBR type 7 instead of `c`, so macOS mounts it. Only newly flashed cards are affected ([#63](https://github.com/trackIT-Systems/tsOS-base/issues/63))

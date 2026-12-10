@@ -40,6 +40,7 @@ Both files are nearly identical, differing only in the `ARCH` variable.
 - **Python Packages**: Installed with `--no-deps` flag (dependencies handled via apt)
 - **DKMS Modules**: WittyPi RTC module compiled for kernel version
 - **Device Tree**: Custom overlays compiled and installed
+- **Release downloads**: release files are downloaded with `INSTALL <url> <dest>`, on the build host, not with `curl` in the image
 
 ## Building Locally
 
@@ -51,10 +52,22 @@ docker-compose run --rm pimod pimod.sh tsOS-base.Pifile
 docker-compose run --rm pimod pimod.sh tsOS-base-armhf.Pifile
 ```
 
+### Download cache
+
+pimod keeps downloads in `.cache/` in the repository (gitignored), so a rebuild only downloads what changed:
+
+- `.cache/downloads.raspberrypi.com/...`: the base image from `FROM`
+- `.cache/github.com/...`: release files installed with `INSTALL <url>`, keyed by URL
+- `.cache/mounts/var/cache/apt/archives`, `.cache/mounts/root/.cache/pip`: apt's and pip's downloads, bind mounted into the image by `CACHE` and unmounted by `UNCACHE` before the cleanup at the end of the Pifile
+
+Cleanup steps such as `apt-get clean` must stay after `UNCACHE`, as they would otherwise clear the cache. Two builds sharing `.cache/` must not run at the same time (apt locks its archives directory). The cache grows without limit; delete `.cache/mounts` to clear it.
+
+In CI, the cache starts empty on every run.
+
 ## CI/CD
 
 GitHub Actions builds on tag push:
-- Uses `Nature40/pimod@v0.9.4` action
+- Uses `Nature40/pimod@v0.11.0` action
 - Builds both architectures
 - Packages images as `.zip` files
 - Uploads to GitHub Releases
@@ -65,7 +78,7 @@ See `.github/workflows/build.yml` for details.
 
 ### New Package
 
-Add to appropriate `RUN apt-get install` section in Pifile.
+Add to appropriate `RUN apt-get install` section in Pifile, between `CACHE` and `UNCACHE`.
 
 ### New Service
 

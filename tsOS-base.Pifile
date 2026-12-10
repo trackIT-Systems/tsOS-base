@@ -43,6 +43,11 @@ ENV PIP_BREAK_SYSTEM_PACKAGES 1
 # Update OS and sources
 RUN apt-get update
 
+# Keep apt's and pip's downloads in pimod's cache across builds. Unmounted before the
+# cleanup at the end, which would otherwise clear the cache instead of the image's copy.
+CACHE /var/cache/apt/archives
+CACHE /root/.cache/pip
+
 # Install basic software
 RUN apt-get install -y \
     python3 python3-pip \
@@ -73,11 +78,12 @@ RUN apt-get install -y caddy
 
 # Install filebrowser
 if [[ "$ARCH" == "armhf" ]]; then
-    RUN sh -c "curl -L https://github.com/filebrowser/filebrowser/releases/download/v2.63.5/linux-armv7-filebrowser.tar.gz | tar xz filebrowser"
+    INSTALL https://github.com/filebrowser/filebrowser/releases/download/v2.63.5/linux-armv7-filebrowser.tar.gz /tmp/filebrowser.tar.gz
 else
-    RUN sh -c "curl -L https://github.com/filebrowser/filebrowser/releases/download/v2.63.5/linux-${ARCH}-filebrowser.tar.gz | tar xz filebrowser"
+    INSTALL https://github.com/filebrowser/filebrowser/releases/download/v2.63.5/linux-${ARCH}-filebrowser.tar.gz /tmp/filebrowser.tar.gz
 fi
-RUN mv filebrowser /usr/bin/filebrowser
+RUN tar -xzf /tmp/filebrowser.tar.gz -C /usr/bin filebrowser
+RUN rm /tmp/filebrowser.tar.gz
 
 # Install mosquitto
 RUN apt-get install -y mosquitto mosquitto-clients
@@ -95,8 +101,6 @@ RUN apt-get install --no-install-recommends -y \
 
 # Install udevil / devmon automount packages
 RUN apt-get install -y udevil
-
-RUN apt-get clean
 
 #################################################
 ### custom files
@@ -228,7 +232,9 @@ RUN systemctl mask rpi-resize.service
 RUN systemctl mask systemd-remount-fs.service
 
 # install gitui
-RUN sh -c "wget -O- https://github.com/gitui-org/gitui/releases/download/v0.28.0/gitui-linux-aarch64.tar.gz | tar -xzC /usr/local/bin/"
+INSTALL https://github.com/gitui-org/gitui/releases/download/v0.28.0/gitui-linux-aarch64.tar.gz /tmp/gitui.tar.gz
+RUN tar -xzf /tmp/gitui.tar.gz -C /usr/local/bin/
+RUN rm /tmp/gitui.tar.gz
 
 # enable hostname-config script and set default hostname
 RUN systemctl enable hostname-config.service
@@ -396,6 +402,8 @@ RUN ln -s /boot/firmware/geolocation /etc/geolocation
 RUN sed -i 's/#dtparam=i2s=on/dtparam=i2s=on/' /boot/firmware/config.txt
 
 # Cleanup image
+UNCACHE /var/cache/apt/archives
+UNCACHE /root/.cache/pip
 RUN rm -rf /var/lib/apt/lists/
 RUN apt-get clean
 RUN rm -rf /var/cache/
