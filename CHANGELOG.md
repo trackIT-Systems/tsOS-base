@@ -7,8 +7,13 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+## [2026.12.1] - 2026-12-10
+
+Test release on the `release/2026` line with the Wi-Fi, BLE and boot fixes backported from the 2027 line ([#56](https://github.com/trackIT-Systems/tsOS-base/issues/56)). It is not the final 2026 release: tsupdate's boot slot support for the later in-place update to 2027 ([#71](https://github.com/trackIT-Systems/tsOS-base/issues/71)) follows in that one. The base image (Raspberry Pi OS) stays as in 2026.9.1.
+
 ### Changed
 
+- The update file is built from the latest 2026 release (here 2026.9.1) instead of the latest stable release (2026.4.1)
 - Build with pimod v0.11.0 (Docker image, GitHub Action, and pidiff)
 - Local builds keep apt's and pip's downloads and the release files in pimod's cache (pimod's `CACHE` and `INSTALL` from a URL), so a rebuild only downloads what changed. The cache is `~/.cache/pimod` on the host, shared with the variant repos' builds. See [docs/build.md](docs/build.md), "Download cache"
 - Release files (FileBrowser, gitui) are downloaded by pimod's `INSTALL` on the build host instead of `curl`/`wget` in the image

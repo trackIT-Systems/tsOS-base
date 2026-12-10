@@ -67,12 +67,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload ${{github.ref_name}} tsOS-base-arm64-${{github.ref_name}}.zip
 
-      - name: Get latest stable release
+      # release/2026 builds its update from the latest 2026 release (2026.9.1 and later are
+      # prereleases, the latest stable is 2026.4.1); 2027 images are newer but no update source.
+      - name: Get latest 2026 release
         id: get_latest_release
         run: |
-          LATEST_RELEASE=$(gh release list --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName' || echo "")
+          LATEST_RELEASE=$(gh release list --limit 50 --json tagName --jq 'first(.[] | select((.tagName | startswith("2026.")) and .tagName != "${{ github.ref_name }}") | .tagName) // empty' || echo "")
           echo "latest_release=$LATEST_RELEASE" >> $GITHUB_OUTPUT
-          echo "Latest stable release: $LATEST_RELEASE"
+          echo "Latest 2026 release: $LATEST_RELEASE"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
