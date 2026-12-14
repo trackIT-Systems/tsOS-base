@@ -383,7 +383,7 @@ EOF
 
 ### install python daemon
 RUN apt-get install -y python3-astral python3-pytimeparse
-RUN python3 -m pip install --no-deps https://github.com/trackIT-Systems/scheduleparse/archive/refs/tags/2026.10.2.tar.gz
+RUN python3 -m pip install --no-deps https://github.com/trackIT-Systems/scheduleparse/archive/refs/tags/2026.10.3.tar.gz
 RUN python3 -m pip install --no-deps -e /usr/local/src/tsschedule
 RUN systemctl enable tsschedule.service
 
@@ -494,6 +494,20 @@ RUN ln -s /run/tslocation/geolocation /etc/geolocation
 
 # Enable i2s
 RUN sed -i 's/#dtparam=i2s=on/dtparam=i2s=on/' /boot/firmware/config.txt
+
+# Boot slots (#38, #78): the kernel set lives in /boot/firmware/slot-rootfs/ and config.txt only
+# selects it (os_prefix), so an update switches kernel and root filesystem together. Variants append
+# their boot config to /boot/firmware/slot-rootfs/config.txt and end with `tsupdate slot export`.
+# The export comes first: tsupdate builds every slot from the copy in /usr/lib/tsos/boot-slot.
+RUN tsupdate slot export
+RUN tsupdate slot build --label rootfs --allow-configured --dispatcher
+RUN sh -c 'cd /boot/firmware && rm -rf kernel*.img initramfs* bcm27*.dtb overlays cmdline.txt'
+# Kernel and initramfs updates rebuild the slot (etc/kernel/postinst.d, etc/initramfs/post-update.d)
+# instead of raspi-firmware copying them to the top level
+RUN tee /etc/default/raspi-firmware <<EOF
+KERNEL=manual
+INITRAMFS=manual
+EOF
 
 # Cleanup image
 UNCACHE /var/cache/apt/archives

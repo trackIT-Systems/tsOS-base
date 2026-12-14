@@ -1,0 +1,15 @@
+#!/bin/sh
+# Rebuild the configured boot slot from the root filesystem after a kernel or initramfs
+# update (#78). raspi-firmware's own hook is off (KERNEL=manual and INITRAMFS=manual in
+# /etc/default/raspi-firmware), it would copy the files to the top level of /boot/firmware.
+set -e
+exec </dev/null >&2
+
+config=/boot/firmware/config.txt
+label=$(sed -n 's#^[[:space:]]*os_prefix=slot-\([^/]*\)/.*#\1#p' "$config" 2>/dev/null | tail -n 1)
+[ -n "$label" ] || exit 0   # flat boot partition: nothing to do
+command -v tsupdate >/dev/null || exit 0
+
+# Keep the slot's config and own overlays (a variant may have changed them), then rebuild
+tsupdate slot export
+tsupdate slot build --label "$label" --allow-configured
