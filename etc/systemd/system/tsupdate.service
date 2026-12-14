@@ -1,7 +1,8 @@
 [Unit]
 Description=tsupdate automatic update daemon
 Documentation=https://github.com/trackit-systems/tsupdate
-After=network-online.target
+# The boot slot conversion copies cmdline.txt; let the first boot's repartition cleanup finish first
+After=network-online.target repartition-cleanup.service
 Wants=network-online.target
 
 [Service]

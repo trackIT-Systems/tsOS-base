@@ -18,6 +18,10 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 - tsconfig writes hostname, timezone and regulatory domain into the active boot slot's `cmdline.txt` ([#68](https://github.com/trackIT-Systems/tsOS-base/issues/68))
 - On a converted station, a change to the boot configuration by hand (`config.txt`) is replaced by the release's configuration at the next update
 
+### Fixed
+
+- The first boot's repartition cleanup also removes `repartition` from the boot slots' `cmdline.txt`, and only runs while the kernel command line has it (`ConditionKernelCommandLine=repartition`). tsupdate starts after it, so the boot slot conversion never copies the parameter into a slot ([#67](https://github.com/trackIT-Systems/tsOS-base/issues/67))
+
 ## [2026.12.1] - 2026-12-10
 
 Test release on the `release/2026` line with the Wi-Fi, BLE and boot fixes backported from the 2027 line ([#56](https://github.com/trackIT-Systems/tsOS-base/issues/56)). It is not the final 2026 release: tsupdate's boot slot support for the later in-place update to 2027 ([#71](https://github.com/trackIT-Systems/tsOS-base/issues/71)) follows in that one. The base image (Raspberry Pi OS) stays as in 2026.9.1.

@@ -69,23 +69,24 @@ count_partitions() {
     echo "$count"
 }
 
-# Remove repartition parameter from cmdline.txt
+# Remove repartition parameter from cmdline.txt: the top-level one and, with boot slots
+# (tsupdate, #38), each slot's slot-<label>/cmdline.txt, which the firmware reads instead
 remove_repartition_parameter() {
-    if [ ! -f "$CMDLINE_FILE" ]; then
-        echo "Cmdline file not found: $CMDLINE_FILE"
+    local found=0
+    for file in "$CMDLINE_FILE" /boot/firmware/slot-*/cmdline.txt; do
+        [ -f "$file" ] || continue
+        found=1
+        if grep -q '\brepartition\b' "$file"; then
+            # Remove the repartition parameter (word boundary, with trailing space if present)
+            sed -i 's/\brepartition\b *//' "$file"
+            echo "Removed repartition parameter from $file"
+        fi
+    done
+
+    if [ "$found" -eq 0 ]; then
+        echo "No cmdline.txt found in /boot/firmware"
         return 1
     fi
-    
-    # Check if repartition parameter exists
-    if ! grep -q '\brepartition\b' "$CMDLINE_FILE"; then
-        echo "Repartition parameter not found in cmdline.txt"
-        return 0
-    fi
-    
-    # Remove the repartition parameter (word boundary, with trailing space if present)
-    sed -i 's/\brepartition\b *//' "$CMDLINE_FILE"
-    
-    echo "Removed repartition parameter from $CMDLINE_FILE"
     return 0
 }
 

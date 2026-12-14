@@ -2,7 +2,7 @@
 Description=Check repartition completion and cleanup boot parameter
 Documentation=man:systemd.service(5)
 After=local-fs.target
-ConditionPathExists=/boot/firmware/cmdline.txt
+ConditionKernelCommandLine=repartition
 
 [Service]
 Type=oneshot
