@@ -7,6 +7,17 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+### Added
+
+- Boot slots for the in-place update to 2027 ([#38](https://github.com/trackIT-Systems/tsOS-base/issues/38)). The image stays flat; on the first boot of this release (fresh install, or after the update from an earlier 2026 release is persisted), tsupdate moves the kernel set into `slot-rootfs/` (or `slot-clonefs/`) on the boot partition and boots it via tryboot. `config.txt` then only selects the slot (`os_prefix`); the kernel command line is `slot-<label>/cmdline.txt`. Each later update builds the other partition's slot from that partition, so kernel and root filesystem switch together and a failed boot falls back to both ([#67](https://github.com/trackIT-Systems/tsOS-base/issues/67), tsupdate#9, tsupdate#10)
+- The image keeps its boot config and own overlays in `/usr/lib/tsos/boot-slot/` (`tsupdate slot export`, last build step) ([#67](https://github.com/trackIT-Systems/tsOS-base/issues/67))
+
+### Changed
+
+- tsupdate pinned to its current `main` (fe34d8b) with boot slot support, the fix for the reboot loop after a failed tryboot, the inactive partition derived from the booted disk, update archives extracted to `/data`, atomic boot file writes, and journal logging (new dependency `python3-systemd`). The daemon logs at WARNING by default. scheduleparse stays at 2025.2.2, so tsschedule evaluates schedules as before ([#71](https://github.com/trackIT-Systems/tsOS-base/issues/71))
+- tsconfig writes hostname, timezone and regulatory domain into the active boot slot's `cmdline.txt` ([#68](https://github.com/trackIT-Systems/tsOS-base/issues/68))
+- On a converted station, a change to the boot configuration by hand (`config.txt`) is replaced by the release's configuration at the next update
+
 ## [2026.12.1] - 2026-12-10
 
 Test release on the `release/2026` line with the Wi-Fi, BLE and boot fixes backported from the 2027 line ([#56](https://github.com/trackIT-Systems/tsOS-base/issues/56)). It is not the final 2026 release: tsupdate's boot slot support for the later in-place update to 2027 ([#71](https://github.com/trackIT-Systems/tsOS-base/issues/71)) follows in that one. The base image (Raspberry Pi OS) stays as in 2026.9.1.

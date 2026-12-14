@@ -329,8 +329,8 @@ RUN systemctl enable tsconfig tsconfig-ble tsos-bluetooth-address
 # install default config
 RUN tsconfig zip -f -b forbid /home/pi/tsos-default-name_config.zip
 
-# install tsupdate
-RUN apt-get install -y python3-aiohttp python3-github gh
+# install tsupdate (python3-systemd: its log records go to the journal with priority)
+RUN apt-get install -y python3-aiohttp python3-github gh python3-systemd
 RUN python3 -m pip install --no-deps -e /home/pi/tsupdate
 RUN systemctl enable tsupdate
 
@@ -400,6 +400,11 @@ RUN ln -s /boot/firmware/geolocation /etc/geolocation
 
 # Enable i2s
 RUN sed -i 's/#dtparam=i2s=on/dtparam=i2s=on/' /boot/firmware/config.txt
+
+# Keep the boot config and own overlays (wittypi4.dtbo) in the rootfs (/usr/lib/tsos/boot-slot):
+# updates only carry the rootfs, and tsupdate builds each boot slot from it (#67). Last step that
+# may touch /boot/firmware/config.txt; variants run it again at the end of their Pifile.
+RUN tsupdate slot export
 
 # Cleanup image
 UNCACHE /var/cache/apt/archives
