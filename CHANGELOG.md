@@ -7,6 +7,10 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+## [2026.12.2] - 2026-12-14
+
+Test release on the `release/2026` line with tsupdate's boot slot support, the base for the in-place update to 2027 ([#38](https://github.com/trackIT-Systems/tsOS-base/issues/38)). Its update file is the first to carry the new tsupdate to 2026 stations. Boot slots are tested by hand on Pi 3, Pi 4 (with WittyPi) and Pi 5; a fresh install of this image and the delta update to it are still to be tested ([#71](https://github.com/trackIT-Systems/tsOS-base/issues/71), [#73](https://github.com/trackIT-Systems/tsOS-base/issues/73)).
+
 ### Added
 
 - Boot slots for the in-place update to 2027 ([#38](https://github.com/trackIT-Systems/tsOS-base/issues/38)). The image stays flat; on the first boot of this release (fresh install, or after the update from an earlier 2026 release is persisted), tsupdate moves the kernel set into `slot-rootfs/` (or `slot-clonefs/`) on the boot partition and boots it via tryboot. `config.txt` then only selects the slot (`os_prefix`); the kernel command line is `slot-<label>/cmdline.txt`. Each later update builds the other partition's slot from that partition, so kernel and root filesystem switch together and a failed boot falls back to both ([#67](https://github.com/trackIT-Systems/tsOS-base/issues/67), tsupdate#9, tsupdate#10)
