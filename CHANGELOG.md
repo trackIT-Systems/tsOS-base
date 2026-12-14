@@ -150,6 +150,7 @@ their previous model and are not patched; every device is reinstalled from scrat
 - The `[solarlife]` task from `boot/firmware/mqttutil.conf` (`mqttutil` no longer uses BLE). `pysmartsolar` was not part of the mqttutil configuration and stays installed unchanged
 - HiLink tooling for the Huawei / Brovi sticks: `huaweicheck` (service and timer), `brovi_switch`, `brovi_startup`, the `40-huawei.rules` udev rules, the `hua0` interface and its `huawei` NetworkManager profile, and the `huawei/*` HiLink web API readouts in `boot/firmware/mqttutil.conf` (`uhubctl` stays installed)
 - Avahi no longer announces `_mqtt._tcp`: Mosquitto listens on loopback only unless a `mosquitto.d` listener is added
+- `flash.sh`: flash images with [tsflash](https://github.com/trackIT-Systems/tsflash) instead
 
 ## [2026.9.1] - 2026-09-16
 
