@@ -78,11 +78,35 @@ Once the system is booted, systemd takes over "feeding" the watchdog. tsOS confi
 [Manager]
 RuntimeWatchdogSec=10
 RebootWatchdogSec=30
+CrashReboot=yes
 ```
 
 - **RuntimeWatchdogSec**: How often systemd pets the watchdog. Must be less than the hardware limit (15s).
+- **CrashReboot**: Reboot right away when PID 1 crashes. By default a crashed PID 1 freezes; the watchdog would probably catch that too, since PID 1 stops feeding it, but this makes the reboot explicit and immediate.
 
 Drop-ins from `/etc` and `/usr/lib` are applied in filename order, so the number must sort after Raspberry Pi OS's `/usr/lib/systemd/system.conf.d/40-rpi-enable-watchdog.conf` (`RuntimeWatchdogSec=1m`), or that one wins. Check the effective values with `systemd-analyze cat-config systemd/system.conf`.
+
+## Boot hangs after systemd took over the watchdog
+
+Once systemd has opened `/dev/watchdog`, it feeds it in every state, also while the boot is stuck. Two cases are handled:
+
+### Emergency and rescue mode
+
+When a unit that `local-fs.target` or `sysinit.target` needs fails (a corrupt `upperfs`, a failing `fsck`, a required mount), systemd starts `emergency.target`; `rescue.target` is similar. Stock systemd then waits for someone on the console. The drop-ins `emergency.service.d/tsos-reboot.conf` and `rescue.service.d/tsos-reboot.conf` replace that shell with [tsos-emergency](../usr/local/sbin/tsos-emergency):
+
+- It logs `tsOS: emergency mode, rebooting in 300 s unless someone logs in on the console.` to the console and the kernel log.
+- **Root locked** (the default image, see [security.md](security.md)): no console login is possible. It waits the 300 s, so the reason stays readable on an attached screen, and reboots.
+- **Root password set** at build time: `sulogin -t 300` asks for it on the console. Without input it reboots after 300 s. After a login, leaving the shell reboots as well (to continue the boot instead, run `systemctl default` in the shell).
+
+A persistent cause therefore turns the hang into a reboot loop with about 5 minutes per cycle. That is deliberate: the station shows up briefly on every boot, and its reboots are visible in the monitoring.
+
+### Boot deadline
+
+`basic.target.d/tsos-deadline.conf` sets `JobTimeoutSec=15min` and `JobTimeoutAction=reboot-force` on `basic.target`. If the early boot (`sysinit.target` with the local filesystems and `fsck`, sockets, paths, timers) has not finished 15 minutes after it started, systemd reboots without stopping the units first. A normal boot reaches `basic.target` within about 10 s. `repartition` runs in the initramfs, before systemd, and doesn't count.
+
+The deadline is deliberately not on `multi-user.target`: on a station without a trusted clock, the observation services wait for `time-sync.target` for as long as it takes ([time.md](time.md)), and `multi-user.target` is never reached. Later services have their own start timeouts, so they fail instead of hanging.
+
+To check the effective settings: `systemctl show basic.target -p JobTimeoutUSec -p JobTimeoutAction` and `systemctl cat emergency.service`.
 
 ## Summary of a High-Reliability Configuration
 
@@ -100,7 +124,10 @@ Drop-ins from `/etc` and `/usr/lib` are applied in filename order, so the number
 3. **`system.conf`**:
    ```
    RuntimeWatchdogSec=10
+   CrashReboot=yes
    ```
+
+4. **Emergency/rescue reboot and boot deadline** (drop-ins, see above).
 
 ## Crash Logs
 

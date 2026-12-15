@@ -1,0 +1,29 @@
+#!/bin/sh
+# Replaces systemd-sulogin-shell in emergency.service and rescue.service
+# (drop-ins tsos-reboot.conf): offer a console login for a limited time, then
+# reboot. See docs/watchdog.md, "Emergency and rescue mode".
+#
+# With root locked (the default image, `passwd -l root`), sulogin refuses at
+# once and the station waits out the same delay before it reboots, so that the
+# reason stays readable on the console and reaches the journal. Leaving the
+# shell also reboots.
+set -u
+
+mode=${1:-emergency}
+timeout=300
+
+echo "tsOS: $mode mode, rebooting in $timeout s unless someone logs in on the console." \
+	| tee /dev/kmsg
+
+case "$(getent shadow root | cut -d: -f2)" in
+	'!'* | '*'* | '')
+		echo "tsOS: root is locked, no console login possible."
+		sleep "$timeout"
+		;;
+	*)
+		/sbin/sulogin -t "$timeout"
+		;;
+esac
+
+echo "tsOS: $mode mode over, rebooting." | tee /dev/kmsg
+exec /bin/systemctl reboot --force

@@ -189,6 +189,10 @@ RUN chmod 755 /usr/local/sbin/tsos-bluetooth-address
 RUN chown root:root /usr/local/sbin/tsos-mosquitto-db-recover
 RUN chmod 755 /usr/local/sbin/tsos-mosquitto-db-recover
 
+# Replaces the shell of emergency.service and rescue.service, reboots after 5 minutes - see docs/watchdog.md.
+RUN chown root:root /usr/local/sbin/tsos-emergency
+RUN chmod 755 /usr/local/sbin/tsos-emergency
+
 # Restarts wg-quick@wireguard when wireguard.conf changed (wireguard-apply.path) - see docs/architecture.md.
 RUN chown root:root /usr/local/sbin/wireguard-apply
 RUN chmod 755 /usr/local/sbin/wireguard-apply
