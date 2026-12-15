@@ -25,7 +25,7 @@ env:
   # to the final 2026 tag once that is released; empty means no such update is built. Only the
   # final 2026 release has boot slot support, so no other 2026 release may ever be used here.
   # tsupdate takes this update automatically only from a release marked stable.
-  MIGRATION_BASE: ""
+  MIGRATION_BASE: "2026.12.3"
 
 jobs:
   release:
