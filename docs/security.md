@@ -550,13 +550,43 @@ close that gap.
 
 ## Migration
 
-This design applies to newly built images only. Already released images are not patched: they
-keep their old model (shared root/`pi` keys, passwordless sudo, `pi`-owned source trees, the
-world-writable `tsconfig.yml` service allowlist, the guest-writable Samba share) until they are
-reinstalled. The 2027 release is a fresh install on every device; there is no in-place
-migration. CI skips delta update generation until `DELTA_BASELINE` in
-`.github/workflows/build.yml` is set to this release's tag, so no delta is ever published across
-this boundary.
+This design applies to newly built images. Releases before the final 2026 release are not
+patched: they keep their old model (shared root/`pi` keys, passwordless sudo, `pi`-owned source
+trees, the world-writable `tsconfig.yml` service allowlist, the guest-writable Samba share) until
+they update to the final 2026 release and from there to 2027, or are reinstalled.
+
+There is exactly one in-place path across this boundary ([#69](https://github.com/trackIT-Systems/tsOS-base/issues/69)):
+**from the final 2026 release to 2027**.
+
+- **Update file.** `MIGRATION_BASE` in `.github/workflows/build.yml` names the final 2026
+  release. Every 2027 release build then also publishes
+  `tsOS-<variant>-arm64-update-<final 2026>-to-<tag>.tar.xz`: one pidiff delta, xz-compressed
+  because the root filesystem differs almost completely (about 220 MB for tsOS-base, 400 MB
+  for tsOS-audio). Regular deltas stay blocked by `DELTA_BASELINE`; no other 2026 release gets
+  an update into 2027, because only the final one has boot slot support.
+- **Trigger.** The final 2026 release's tsupdate finds that update like any other
+  (`update-<its version>-to-<next>`), but takes an update into a new year series only from a
+  release marked stable, never from a pre-release, whatever `include_prereleases` says. It runs
+  in the maintenance window, on every station, over any link (cellular included).
+- **Boot.** The 2027 kernel set goes into the inactive partition's boot slot and is tried with
+  tryboot; a failed boot falls back to 2026 (see [#38](https://github.com/trackIT-Systems/tsOS-base/issues/38)).
+  The slot gets 2027's kernel command line; only `systemd.hostname`, `timezone` and
+  `cfg80211.ieee80211_regdom` carry over from the station.
+- **Upper layer.** 2027 keeps its changes in its own directory on upperfs
+  (`/media/root-rw/overlay-2027`, overlayroot `dir=`). The 2026 upper layer (`overlay/`) holds
+  2026's `/etc/passwd`, `/etc/shadow` and `/etc/ld.so.cache`, which would shadow the 2027
+  image; it stays untouched, so a rollback to 2026 finds it as it was.
+- **Carried over.** On the first 2027 boot, `tsos-migrate-2026.service` copies only the
+  network settings an operator could set on 2026 from the 2026 upper layer into 2027's
+  NetworkManager keyfiles, key by key: station Wi-Fi (SSID, PSK, autoconnect), hotspot password
+  and radio settings, cellular APN and credentials. The operator files on the boot partition
+  (`schedule.yml`, `tsupdate.yml`, `wireguard.conf`, `mosquitto.d/`, `authorized_keys`,
+  `geolocation`, the variants' configs) stay where they are. Nothing else is carried over: no
+  SSH host keys, no changed `pi` password, no Filebrowser database; telemetry starts with
+  tstelemetry's defaults (`mqttutil.conf` is not converted).
+
+tsconfig's "wipe overlay" on 2027 clears everything under `/media/root-rw`, the 2026 layer
+included; after such a reset, a rollback to 2026 starts with an empty upper layer.
 
 ## Open items
 
