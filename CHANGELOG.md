@@ -7,6 +7,10 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+## [2026.12.3] - 2026-12-15
+
+Candidate for the final 2026 release, for the end-to-end test of the in-place update to 2027 ([#73](https://github.com/trackIT-Systems/tsOS-base/issues/73)): its tsupdate takes the one update across the security model boundary from a stable 2027 release.
+
 ### Changed
 
 - tsupdate fc96445 ([#69](https://github.com/trackIT-Systems/tsOS-base/issues/69), [#71](https://github.com/trackIT-Systems/tsOS-base/issues/71)):
