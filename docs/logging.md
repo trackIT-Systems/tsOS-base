@@ -132,7 +132,7 @@ The limits apply on the station, before the bridge, and are **counted per level*
 
 | Limit | Default for every level |
 | --- | --- |
-| Merge repeats | the same unit, level and message within 10 minutes is sent once; when the window ends, one entry with `repeated` set to the count follows |
+| Merge repeats | the same unit, level and message within 10 minutes is sent once; when the window ends, one entry with `repeated` set to the count follows. If the message repeated, its window stays open and doubles (20, 40, 80 minutes …, up to 24 hours), so a message that never stops costs about 8 messages a day; only after a window without repeats is it new again |
 | Rate per unit and level | a burst of 10 entries, then 1 per minute |
 | Budget per station and level | 100 entries per hour |
 | Message length | 256 characters; a message of several lines (a traceback) keeps its first and last line, joined by ` … ` |
@@ -145,6 +145,7 @@ journal:
   level: info          # the lowest level published
   limits:              # for every level
     repeat_window: 600 # seconds
+    repeat_window_max: 86400 # seconds, the longest a repeating message's window grows
     burst: 10
     rate: 60           # seconds per entry after the burst
     budget: 100        # entries per hour
@@ -152,8 +153,13 @@ journal:
   levels:              # what differs for single levels, for example:
     info:
       budget: 50
+  ignore:              # known noise: not published, stays in the local journal
+    - unit: kernel     # unit as in the topic, and/or identifier (SYSLOG_IDENTIFIER)
+      message: '^Bluetooth: hci0: Opcode 0x2005 failed: -16$'  # regular expression, searched
 ```
+
+An `ignore` rule matches when every field it gives matches (`unit`, `identifier`, and `message` as a regular expression). Ignored entries are not published at all, and are counted in `journalstats`, so silence stays explainable.
 
 ### Counts
 
-`journalstats` is a collector in the usual sense: every 10 minutes it publishes one row per unit and level that had entries in that interval. It has the columns `unit`, `level`, `entries`, `dropped`, the last being the entries the limits held back. It costs a few bytes, shows which station has trouble and where, and shows when the limits dropped entries.
+`journalstats` is a collector in the usual sense: every 10 minutes it publishes one row per unit and level that had entries in that interval. It has the columns `unit`, `level`, `entries`, `dropped` (the entries the limits held back) and `ignored` (the entries an `ignore` rule matched). It costs a few bytes, shows which station has trouble and where, and shows when the limits dropped entries.
