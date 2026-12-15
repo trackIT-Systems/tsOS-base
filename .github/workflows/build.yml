@@ -20,6 +20,12 @@ env:
   # skipped - safe-by-default rather than silently publishing a delta
   # across the security boundary if this got forgotten.
   DELTA_BASELINE: "9999.12.999"
+  # The final 2026 release (tsOS-base#69): the one release a 2026 station updates from to
+  # 2027, with a single xz-compressed delta built from it, next to the regular updates. Set it
+  # to the final 2026 tag once that is released; empty means no such update is built. Only the
+  # final 2026 release has boot slot support, so no other 2026 release may ever be used here.
+  # tsupdate takes this update automatically only from a release marked stable.
+  MIGRATION_BASE: ""
 
 jobs:
   release:
@@ -141,3 +147,36 @@ jobs:
           PREVIOUS_TAG="${{ steps.get_latest_release.outputs.latest_release }}"
           CURRENT_TAG="${{ github.ref_name }}"
           gh release upload ${CURRENT_TAG} "tsOS-base-arm64-update-${PREVIOUS_TAG}-to-${CURRENT_TAG}.tar"
+
+      - name: Fetch and unpack the final 2026 release (migration base)
+        if: env.MIGRATION_BASE != ''
+        run: |
+          gh release download ${{ env.MIGRATION_BASE }} -p "tsOS-base-arm64-${{ env.MIGRATION_BASE }}.zip"
+          unzip "tsOS-base-arm64-${{ env.MIGRATION_BASE }}.zip"
+          rm -f "tsOS-base-arm64-${{ env.MIGRATION_BASE }}.zip"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate the update from the final 2026 release with pidiff
+        if: env.MIGRATION_BASE != ''
+        uses: Nature40/pimod/pidiff@v0.11.0
+        with:
+          base_image: tsOS-base-arm64-${{ env.MIGRATION_BASE }}.img
+          updated_image: tsOS-base-arm64-${{ github.ref_name }}.img
+          partition: 2
+          output: tsOS-base-arm64-update-${{ env.MIGRATION_BASE }}-to-${{ github.ref_name }}
+          tar: true
+          rsync_options: --exclude-from=.pidiffignore
+
+      - name: Compress and upload the update from the final 2026 release
+        if: env.MIGRATION_BASE != '' && startsWith(github.ref, 'refs/tags/')
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # The rootfs differs almost completely across the boundary (~670 MB raw for tsOS-audio);
+          # xz because the stations' Python 3.13 tarfile reads xz, but not zstd
+          TAR="tsOS-base-arm64-update-${{ env.MIGRATION_BASE }}-to-${{ github.ref_name }}.tar"
+          xz -T0 -9 "$TAR"
+          ls -l "$TAR.xz"
+          gh release upload ${{ github.ref_name }} "$TAR.xz"
+          rm -f "tsOS-base-arm64-${{ env.MIGRATION_BASE }}.img" "$TAR.xz"
