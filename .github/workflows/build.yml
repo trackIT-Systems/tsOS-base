@@ -176,7 +176,8 @@ jobs:
           # The rootfs differs almost completely across the boundary (~670 MB raw for tsOS-audio);
           # xz because the stations' Python 3.13 tarfile reads xz, but not zstd
           TAR="tsOS-base-arm64-update-${{ env.MIGRATION_BASE }}-to-${{ github.ref_name }}.tar"
-          xz -T0 -9 "$TAR"
+          # to stdout: pidiff leaves the tar owned by root, and xz could not copy its owner
+          xz -T0 -9 -c "$TAR" > "$TAR.xz"
           ls -l "$TAR.xz"
           gh release upload ${{ github.ref_name }} "$TAR.xz"
           rm -f "tsOS-base-arm64-${{ env.MIGRATION_BASE }}.img" "$TAR.xz"
