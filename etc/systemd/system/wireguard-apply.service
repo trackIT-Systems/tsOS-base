@@ -1,0 +1,7 @@
+[Unit]
+Description=Apply a changed WireGuard config without a reboot
+
+# A oneshot without RemainAfterExit, so every change starts it again.
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wireguard-apply wireguard

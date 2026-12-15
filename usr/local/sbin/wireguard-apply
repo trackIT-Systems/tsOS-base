@@ -1,0 +1,31 @@
+#!/bin/sh
+# Restart wg-quick@<instance> when its config differs from the one the
+# running tunnel was started with (copied by the wg-quick@.service.d drop-in).
+#
+# - Unchanged content (a bundle deploy rewriting the same file, an editor
+#   saving twice, tsconfig restarting the unit itself): nothing happens, so a
+#   deploy over the tunnel isn't cut off.
+# - New or changed config: restart, which also starts a stopped unit.
+# - Config removed: restart stops the unit and the start is skipped by its
+#   ConditionPathExists, so the interface goes down.
+#
+# A restart, not a reload: `wg syncconf` (ExecReload) doesn't apply Address,
+# DNS or route changes.
+set -eu
+
+instance=${1:-wireguard}
+conf=/etc/wireguard/$instance.conf
+applied=/run/wg-quick-$instance/$instance.conf
+
+if [ -e "$conf" ] && [ -e "$applied" ] && cmp -s "$conf" "$applied"; then
+	echo "$conf unchanged, nothing to do"
+	exit 0
+fi
+
+if [ ! -e "$conf" ] && ! systemctl -q is-active "wg-quick@$instance.service"; then
+	echo "$conf absent and wg-quick@$instance not active, nothing to do"
+	exit 0
+fi
+
+echo "$conf changed, restarting wg-quick@$instance"
+exec systemctl restart "wg-quick@$instance.service"

@@ -60,6 +60,7 @@ their previous model and are not patched; every device is reinstalled from scrat
 
 ### Fixed
 
+- `wg-quick@wireguard` no longer fails at every boot on a station without `/boot/firmware/wireguard.conf`: it is skipped (`ConditionPathExists`, drop-in `wg-quick@.service.d/tsos.conf`). A changed, new or removed `wireguard.conf` now takes effect without a reboot: `wireguard-apply.path` restarts the tunnel, but only when the content differs from the config it was started with, so rewriting the same file (e.g. a bundle deploy over the tunnel) doesn't cut the connection ([#40](https://github.com/trackIT-Systems/tsOS-base/issues/40))
 - The first boot's repartition cleanup removes `repartition` from the boot slots' `cmdline.txt` and runs only while the kernel command line has it; tsupdate starts after it
 - Full-screen programs in tsconfig's web shell (e.g. `tsflash tui`) no longer wrap every line until the browser window is resized: the shell told the station a terminal one column wider than it showed
 - `smartsolard` and `solarlifed` no longer crash-loop on a station without a writable `/data` (no `datafs`, which `repartition` only creates on cards over 16 GiB, and no USB disk): they created their CSV directory at startup and exited with `Cannot continue: [Errno 13] Permission denied: '/data/<host>'`, so MQTT got no readings either. They now keep running, publish over MQTT, log once that the CSV files can't be written, and write them again once `/data` is writable (`pysmartsolar` 1.3.1, `pysolarlife` 1.1.1)

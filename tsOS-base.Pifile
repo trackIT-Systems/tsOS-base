@@ -189,6 +189,10 @@ RUN chmod 755 /usr/local/sbin/tsos-bluetooth-address
 RUN chown root:root /usr/local/sbin/tsos-mosquitto-db-recover
 RUN chmod 755 /usr/local/sbin/tsos-mosquitto-db-recover
 
+# Restarts wg-quick@wireguard when wireguard.conf changed (wireguard-apply.path) - see docs/architecture.md.
+RUN chown root:root /usr/local/sbin/wireguard-apply
+RUN chmod 755 /usr/local/sbin/wireguard-apply
+
 #################################################
 ### basic configuration
 
@@ -395,6 +399,7 @@ RUN raspi-config nonint do_wifi_country "DE"
 # enable wireguard
 RUN ln -s /boot/firmware/wireguard.conf /etc/wireguard/wireguard.conf
 RUN systemctl enable wg-quick@wireguard
+RUN systemctl enable wireguard-apply.path
 
 # disable networkd-wait-online
 RUN systemctl mask systemd-networkd-wait-online.service

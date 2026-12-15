@@ -149,7 +149,7 @@ Key enabled services:
 
 Runtime configuration via `/boot/firmware/`:
 - `cmdline.txt` - Kernel parameters (hostname via `systemd.hostname=`)
-- `wireguard.conf` - VPN configuration (symlinked to `/etc/wireguard/`)
+- `wireguard.conf` - VPN configuration (symlinked to `/etc/wireguard/`). Without it, `wg-quick@wireguard` is skipped. A change takes effect without a reboot: `wireguard-apply.path` restarts the tunnel when the content differs from the config it was started with
 - `mosquitto.d/` - Additional MQTT broker configs
 - `geolocation` - Static GPS coordinates
 

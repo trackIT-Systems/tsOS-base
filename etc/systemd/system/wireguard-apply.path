@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply a changed WireGuard config without a reboot
+
+# Watch the file on the boot partition, not the link in /etc/wireguard:
+# systemd watches the parent directory of the path, and creating the file
+# must trigger too.
+[Path]
+PathChanged=/boot/firmware/wireguard.conf
+
+[Install]
+WantedBy=multi-user.target
