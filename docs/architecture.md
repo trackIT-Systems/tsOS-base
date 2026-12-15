@@ -72,12 +72,28 @@ LABEL=datafs            /media/datafs       exfat   defaults,user,umask=000,fmas
 
 ### Without a data volume
 
-Without `datafs` (cards up to 16 GiB) and without a USB disk that devmon bind-mounts on `/data`, `/data` is an empty, root-owned directory of the overlay and `data.mount` fails (its `LABEL=datafs` device times out after 5 s).
+Without `datafs` (cards up to 16 GiB) and without a USB drive bound on `/data` ([USB storage](#usb-storage)), `/data` is an empty, root-owned directory of the overlay and `data.mount` fails (its `LABEL=datafs` device times out after 5 s).
 
 - **Observation services** record to `/data` and run only while it is mounted (`RequiresMountsFor=/data`, `BindsTo=data.mount`, and `WantedBy=data.mount` next to `multi-user.target`). These are `envsense` here and the variants' `radiotracking`, `lotekfskd`, `soundscapepipe` and `lightbarrier`. Without a data volume they don't start (`Dependency failed`), so nothing is written into the root overlay; a dependency failure is not a start, so it does not count towards their `StartLimitAction=reboot`.
 - **Station services** (`tstelemetry`, `tslocationd`, `smartsolard`, `solarlifed`) run without `/data`: they publish over MQTT, log once that their CSV files can't be written, and write them again once `/data` is writable.
 
-devmon switches `/data` through `data.mount`: when a USB disk is plugged in it stops `data.mount` (which stops the observation services) and bind-mounts the disk on `/data`, which systemd sees as `data.mount` becoming active and starts them again (`WantedBy=data.mount`). When the disk is removed, the unmount stops them (`BindsTo`) and devmon starts `data.mount` again: with `datafs` they come back on it, without it they stay stopped. Files a service had open on the removed disk are cut off. A new observation service needs the same three lines, and must be (re-)enabled for `WantedBy=data.mount` to take effect.
+### USB storage
+
+devmon (`devmon.service`, from udevil) detects removable USB drives but runs with `--no-mount`. For every partition it reports it calls [tsos-usb-data](../usr/local/sbin/tsos-usb-data) `attach`, and `detach` when the drive is removed. With `--no-mount`, devmon runs nothing for drives that were there before it started (e.g. at boot), so `devmon.service` pulls in `tsos-usb-data-scan.service`, which attaches them (`tsos-usb-data scan`). A whole disk with a partition table is skipped (its partitions are the drives), and a drive that is already mounted is left alone, so a mounted file system is never checked. Only file systems without problems with many or large files are used:
+
+| File system | What happens |
+|---|---|
+| exFAT | checked and repaired with `fsck.exfat -y`, mounted, bound on `/data` |
+| ext4 | checked and repaired with `e2fsck -p` (a full check after an unclean removal), mounted, bound on `/data`; the root directory is opened to everyone (`0777`), like exFAT's `umask=0000` |
+| anything else | **not mounted**: FAT32 (at most 65,534 entries per directory and 4 GiB per file; recording stations reach that within days, [#16](https://github.com/trackIT-Systems/tsOS-base/issues/16)), NTFS (the Pi can't repair it), HFS+/APFS, btrfs, xfs, f2fs, no file system |
+
+A drive that passes is mounted at `/media/<label>` (`nosuid,nodev,noexec,noatime`, for exFAT also the datafs options and `errors=continue`, [#27](https://github.com/trackIT-Systems/tsOS-base/issues/27)). If the check finds errors it can't repair, or the mount fails, the drive is not used. Recordings then continue on `datafs`. With several usable drives, the first one becomes `/data` and the others are only mounted under `/media`.
+
+The state of every drive is in `/run/tsos-usb-data/<name>.json` (`in_use`, `mounted`, `checking`, `unsupported`, `repair_failed`, `mount_failed`, with the fsck result), which tsconfig shows. tsconfig shows a drive that is not used above the `/data` bar of the status page, and can erase it and create one exFAT partition (MBR type 7, label `DATA`) through `tsos-usb-data format`, which only accepts USB disks other than the one the station boots from. devmon then picks up the new partition like a newly plugged drive.
+
+The handover goes through `data.mount`: `tsos-usb-data` stops `data.mount` (which stops the observation services) and bind-mounts the drive on `/data`, which systemd sees as `data.mount` becoming active and starts them again (`WantedBy=data.mount`). When the drive is removed, the unmount stops them (`BindsTo`) and `data.mount` is started again: with `datafs` they come back on it, without it they stay stopped. Files a service had open on the removed drive are cut off. A new observation service needs the same three lines, and must be (re-)enabled for `WantedBy=data.mount` to take effect.
+
+tsflash refuses to run while devmon runs, so a station that flashes other boards needs `devmon.service` disabled.
 
 ### Repartitioning
 
@@ -131,7 +147,7 @@ Key enabled services:
 - `tsschedule.service` (power management; feeds the checked RTC to chrony, see [time.md](time.md))
 - `mosquitto.service` (listens on loopback only: `1883` for local services and `9001` for MQTT over WebSockets, which Caddy serves at `/mqtt` behind the login)
 - `caddy.service`, `filebrowser.service`
-- `devmon.service` (udevil automount)
+- `devmon.service` (USB storage for `/data`, see [USB storage](#usb-storage))
 - `gpsd.service`
 - `chrony-wait.service` (holds `time-sync.target` until chrony has a source: NTP, GNSS or the RTC, without a timeout; see [time.md](time.md))
 - `hostname-config.service`

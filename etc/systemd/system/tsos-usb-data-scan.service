@@ -1,0 +1,10 @@
+[Unit]
+Description=USB storage for /data: attach the drives present when devmon starts
+After=devmon.service
+
+# devmon --no-mount runs nothing for drives that were there before it started (its
+# --always-exec only applies when it mounts), e.g. a stick plugged in at boot. Pulled in by
+# devmon.service (Wants=) on every start. See docs/architecture.md, "USB storage".
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tsos-usb-data scan

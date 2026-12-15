@@ -1,0 +1,302 @@
+#!/usr/bin/python3 -I
+"""USB storage for /data: check, mount and hand over drives that devmon reports.
+
+devmon (devmon.service) runs with --no-mount and calls this script:
+
+    tsos-usb-data attach /dev/sdXN    # --exec-on-drive, also for drives present at start
+    tsos-usb-data detach /dev/sdXN    # --exec-on-remove
+    tsos-usb-data scan                # drives present when devmon starts (tsos-usb-data-scan.service)
+
+and tsconfig calls it through tsconfig-privileged:
+
+    tsos-usb-data format /dev/sdX     # erase the disk, one exFAT partition
+
+Only file systems without problems with many or large files are used: exFAT and ext4. Before
+every mount, the file system is checked and repaired (fsck.exfat -y, e2fsck -p). A drive that
+passes is mounted under /media/<label> and bind-mounted on /data, replacing data.mount (see
+docs/architecture.md, "USB storage"). Everything else, FAT32 above all, is not mounted.
+
+The state of every drive is written to /run/tsos-usb-data/<name>.json for tsconfig.
+"""
+
+import datetime
+import fcntl
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+STATE_DIR = pathlib.Path("/run/tsos-usb-data")
+MEDIA_DIR = pathlib.Path("/media")
+DATA_DIR = pathlib.Path("/data")
+
+SUPPORTED = ("exfat", "ext4")
+MOUNT_OPTIONS = {
+    # as for datafs in /etc/fstab: everyone may write, nothing is executable;
+    # errors=continue keeps a damaged volume writable instead of remounting it read-only (#27)
+    "exfat": "nosuid,nodev,noexec,noatime,iocharset=utf8,umask=0000,dmask=0000,fmask=0111,errors=continue",
+    "ext4": "nosuid,nodev,noexec,noatime",
+}
+FSCK = {
+    "exfat": ["fsck.exfat", "-y"],
+    "ext4": ["e2fsck", "-p"],
+}
+# fsck exit codes (fsck(8), fsck.exfat(8)): bit 0 errors corrected, bit 1 reboot advised,
+# bit 2 errors left uncorrected, bit 3 operational error
+FSCK_UNCORRECTED = 4 | 8
+
+REASONS = {
+    "vfat": "FAT32 holds at most 65,534 entries per directory (fewer with long file names) "
+    "and 4 GiB per file, so recordings fail after a few days.",
+    "ntfs": "NTFS can only be repaired on Windows; after an unclean removal it can't be used safely.",
+}
+FORMAT_LABEL = "DATA"
+
+
+def log(msg: str):
+    print(msg, flush=True)
+
+
+def run(cmd: list[str], check: bool = True) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, check=check, capture_output=True, text=True)
+
+
+def kname(dev: str) -> str:
+    """sda1 for /dev/sda1; only /dev/sd* are accepted (devmon reports nothing else)."""
+    m = re.fullmatch(r"/dev/(sd[a-z]+[0-9]*)", dev)
+    if not m:
+        raise SystemExit(f"not a USB block device: {dev}")
+    return m.group(1)
+
+
+def disk_of(name: str) -> str:
+    return re.sub(r"[0-9]+$", "", name)
+
+
+def sysfs(path: str) -> str | None:
+    try:
+        return pathlib.Path(path).read_text().strip() or None
+    except OSError:
+        return None
+
+
+def blkid(dev: str) -> dict[str, str]:
+    res = run(["blkid", "-p", "-o", "export", dev], check=False)
+    return dict(line.split("=", 1) for line in res.stdout.splitlines() if "=" in line)
+
+
+def state_path(name: str) -> pathlib.Path:
+    return STATE_DIR / f"{name}.json"
+
+
+def write_state(key: str, /, **state):
+    STATE_DIR.mkdir(mode=0o755, exist_ok=True)
+    state["updated"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    tmp = state_path(key).with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2) + "\n")
+    tmp.chmod(0o644)
+    tmp.replace(state_path(key))
+
+
+def read_state(name: str) -> dict:
+    try:
+        return json.loads(state_path(name).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def data_source() -> str | None:
+    """The device mounted on /data, e.g. /dev/sda1 or /dev/mmcblk0p6, or None."""
+    res = run(["findmnt", "-n", "-o", "SOURCE", "--mountpoint", str(DATA_DIR)], check=False)
+    src = res.stdout.strip().splitlines()
+    # a bind mount shows as /dev/sda1[/subdir]; we only ever bind the root
+    return re.sub(r"\[.*\]$", "", src[-1]) if src else None
+
+
+def mountpoint_for(name: str, label: str | None) -> pathlib.Path:
+    base = re.sub(r"[^A-Za-z0-9._-]", "_", label or "") or name
+    mp = MEDIA_DIR / base
+    if mp.exists() and (os.path.ismount(mp) or any(mp.iterdir())):
+        mp = MEDIA_DIR / f"{base}-{name}"
+    return mp
+
+
+def is_mounted(dev: str) -> bool:
+    return bool(run(["findmnt", "-n", "-o", "TARGET", "-S", dev], check=False).stdout.strip())
+
+
+def attach(dev: str):
+    name = kname(dev)
+    # attached before (scan after a devmon restart), or mounted by someone else: never fsck a
+    # mounted file system
+    if is_mounted(dev):
+        log(f"{dev}: already mounted, left as it is")
+        return
+    info = blkid(dev)
+    disk = disk_of(name)
+    base = {
+        "device": dev,
+        "name": name,
+        "disk": f"/dev/{disk}",
+        "vendor": sysfs(f"/sys/block/{disk}/device/vendor"),
+        "model": sysfs(f"/sys/block/{disk}/device/model"),
+        "size": int(sysfs(f"/sys/class/block/{name}/size") or 0) * 512,
+        "fstype": info.get("TYPE"),
+        "label": info.get("LABEL"),
+        "mountpoint": None,
+        "data": False,
+        "fsck": None,
+    }
+    fstype = base["fstype"]
+
+    # devmon also reports the whole disk; with a partition table, its partitions are the drives.
+    # A disk without table and file system (a blank stick) stays, so that it can be formatted.
+    if not fstype and info.get("PTTYPE"):
+        state_path(name).unlink(missing_ok=True)
+        return
+
+    if fstype not in SUPPORTED:
+        if not fstype:
+            reason = "No file system found (unformatted or damaged)."
+        else:
+            reason = REASONS.get(fstype, f"The {fstype} file system is not supported for /data.")
+        log(f"{dev}: {fstype}, not mounted: {reason}")
+        write_state(name, **base, state="unsupported", message=reason)
+        return
+
+    write_state(name, **base, state="checking", message=f"Checking the {fstype} file system")
+    res = run(FSCK[fstype] + [dev], check=False)
+    output = (res.stdout + res.stderr).strip().splitlines()[-20:]
+    base["fsck"] = {"returncode": res.returncode, "repaired": bool(res.returncode & 1), "output": output}
+    if res.returncode & FSCK_UNCORRECTED:
+        msg = f"The file system check found errors it could not repair (exit code {res.returncode})."
+        log(f"{dev}: {msg}")
+        write_state(name, **base, state="repair_failed", message=msg)
+        return
+    log(f"{dev}: {fstype} checked, {'errors repaired' if res.returncode & 1 else 'clean'}")
+
+    mp = mountpoint_for(name, base["label"])
+    mp.mkdir(parents=True, exist_ok=True)
+    res = run(["mount", "-t", fstype, "-o", MOUNT_OPTIONS[fstype], dev, str(mp)], check=False)
+    if res.returncode:
+        msg = f"Mounting failed: {res.stderr.strip()}"
+        log(f"{dev}: {msg}")
+        mp.rmdir()
+        write_state(name, **base, state="mount_failed", message=msg)
+        return
+    base["mountpoint"] = str(mp)
+    if fstype == "ext4":
+        # services write to /data as pi; ext4 keeps owners, so open the root like exFAT's umask=0000
+        mp.chmod(0o777)
+
+    # one drive at a time is /data; serialize, as devmon starts this for every partition at once
+    with open(STATE_DIR / ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        current = data_source()
+        if current and current.startswith("/dev/sd"):
+            msg = f"Mounted at {mp}; {current} is already /data."
+            log(f"{dev}: {msg}")
+            write_state(name, **base, state="mounted", message=msg)
+            return
+        # stopping data.mount stops the observation services; the bind mount is data.mount
+        # again for systemd and starts them (WantedBy=data.mount)
+        run(["systemctl", "stop", "data.mount"], check=False)
+        run(["mount", "--bind", str(mp), str(DATA_DIR)])
+        base["data"] = True
+        log(f"{dev}: mounted at {mp}, now /data")
+        write_state(name, **base, state="in_use", message=f"In use as /data (mounted at {mp}).")
+
+
+def detach(dev: str, restart_data: bool = True):
+    name = kname(dev)
+    state = read_state(name)
+    was_data = data_source() == dev
+    if was_data:
+        run(["umount", "-l", str(DATA_DIR)], check=False)
+    mp = state.get("mountpoint")
+    if mp and os.path.ismount(mp):
+        run(["umount", "-l", mp], check=False)
+    if mp:
+        try:
+            pathlib.Path(mp).rmdir()
+        except OSError:
+            pass
+    state_path(name).unlink(missing_ok=True)
+    log(f"{dev}: detached{', /data back to data.mount' if was_data else ''}")
+    if was_data and restart_data:
+        run(["systemctl", "start", "data.mount"], check=False)
+
+
+def is_boot_disk(disk: str) -> bool:
+    """The disk the system runs from (a station booted from USB), as named by root=."""
+    cmdline = pathlib.Path("/proc/cmdline").read_text()
+    pt = run(["blkid", "-p", "-s", "PTUUID", "-o", "value", f"/dev/{disk}"], check=False).stdout.strip()
+    return bool(re.search(rf"root=/dev/{disk}[0-9]", cmdline) or (pt and f"root=PARTUUID={pt}-" in cmdline))
+
+
+def format_disk(dev: str):
+    """Erase a USB disk and create one exFAT partition (MBR type 7, as datafs: macOS mounts it)."""
+    disk = kname(dev)
+    if disk != disk_of(disk):
+        raise SystemExit(f"{dev} is a partition, give the whole disk")
+    props = udev_props(dev)
+    if props.get("ID_BUS") != "usb" or props.get("DEVTYPE") != "disk":
+        raise SystemExit(f"{dev} is not a USB disk")
+    if is_boot_disk(disk):
+        raise SystemExit(f"{dev} is the disk the system runs from")
+
+    parts = sorted(p.name for p in pathlib.Path(f"/sys/block/{disk}").glob(f"{disk}[0-9]*"))
+    for part in parts:
+        detach(f"/dev/{part}", restart_data=False)
+    # anything still mounted was not mounted by us (e.g. by hand): refuse
+    busy = run(["findmnt", "-n", "-o", "TARGET", "-S", dev], check=False).stdout.strip()
+    busy += "".join(run(["findmnt", "-n", "-o", "TARGET", "-S", f"/dev/{p}"], check=False).stdout for p in parts)
+    if busy.strip():
+        run(["systemctl", "start", "data.mount"], check=False)
+        raise SystemExit(f"{dev} is still mounted at {busy.split()[0]}")
+
+    log(f"{dev}: erasing, one exFAT partition labelled {FORMAT_LABEL}")
+    run(["wipefs", "-a", dev])
+    subprocess.run(["sfdisk", "--quiet", "--label", "dos", dev], input="type=7\n", text=True, check=True)
+    run(["udevadm", "settle"])
+    part = f"/dev/{disk}1"
+    run(["mkfs.exfat", "-n", FORMAT_LABEL, part])
+    run(["udevadm", "settle"])
+    # devmon sees the new partition and calls attach; data.mount covers the time in between
+    if not data_source():
+        run(["systemctl", "start", "data.mount"], check=False)
+    log(f"{dev}: formatted, {part} is exFAT")
+
+
+def udev_props(dev: str) -> dict[str, str]:
+    out = run(["udevadm", "info", "-q", "property", dev], check=False).stdout
+    return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+
+
+def scan():
+    """Attach the USB drives present now. devmon with --no-mount runs nothing for drives that were
+    there before it started (--always-exec only applies when it mounts), e.g. at boot."""
+    for block in sorted(pathlib.Path("/sys/block").glob("sd*")):
+        disk = block.name
+        if udev_props(f"/dev/{disk}").get("ID_BUS") != "usb" or is_boot_disk(disk):
+            continue
+        for dev in [disk] + sorted(p.name for p in block.glob(f"{disk}[0-9]*")):
+            attach(f"/dev/{dev}")
+
+
+def main():
+    if sys.argv[1:] == ["scan"]:
+        command = scan
+    elif len(sys.argv) == 3 and sys.argv[1] in ("attach", "detach", "format"):
+        command = lambda: {"attach": attach, "detach": detach, "format": format_disk}[sys.argv[1]](sys.argv[2])  # noqa: E731
+    else:
+        raise SystemExit(f"usage: {sys.argv[0]} attach|detach /dev/sdXN | format /dev/sdX | scan")
+    if os.geteuid() != 0:
+        raise SystemExit("must run as root")
+    command()
+
+
+if __name__ == "__main__":
+    main()

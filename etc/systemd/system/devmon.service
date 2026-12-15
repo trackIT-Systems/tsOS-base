@@ -1,12 +1,17 @@
 [Unit]
-Description=Automount USB Drives using devmon (Bind mount to /data)
+Description=USB storage for /data: check, mount and bind exFAT/ext4 drives (devmon)
 After=network.target
+# devmon --no-mount runs nothing for drives present at its start; the scan attaches them
+Wants=tsos-usb-data-scan.service
 
+# devmon only detects removable drives; tsos-usb-data checks, mounts and binds them on /data,
+# and leaves unsupported file systems (FAT32, NTFS, ...) alone. See docs/architecture.md,
+# "USB storage". tsflash refuses to run while devmon runs.
 [Service]
 Nice=10
-ExecStart=/usr/bin/devmon \
-    --exec-on-drive "systemctl stop data.mount; mount --bind %%d /data" \
-    --exec-on-remove "/usr/bin/umount -l %%f; systemctl start data.mount" \
+ExecStart=/usr/bin/devmon --no-mount \
+    --exec-on-drive "/usr/local/sbin/tsos-usb-data attach %%f" \
+    --exec-on-remove "/usr/local/sbin/tsos-usb-data detach %%f" \
     --always-exec
 Restart=on-failure
 
