@@ -485,6 +485,9 @@ RUN tee -a /etc/modprobe.d/raspi-blacklist.conf <<<'blacklist dvb_usb_rtl28xxu'
 # Enable repartition-cleanup
 RUN systemctl enable repartition-cleanup.service
 
+# Carry the network settings over from the 2026 upper layer on the first 2027 boot (#69)
+RUN systemctl enable tsos-migrate-2026.service
+
 # Enable gpsd
 RUN systemctl enable gpsd
 

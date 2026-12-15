@@ -1,0 +1,134 @@
+#!/usr/bin/python3
+"""Carry the operator's network settings from a 2026 release into 2027 (tsOS-base#69).
+
+A station that updated in place from the final 2026 release boots 2027 with its own,
+empty upper directory (overlayroot dir=/overlay-2027), so nothing from the 2026 upper
+layer (passwd, shadow, ld.so.cache, ...) shadows the 2027 image. The 2026 upper stays
+untouched in /media/root-rw/overlay for a rollback.
+
+Only what tsconfig let an operator set on 2026 is carried over: the station Wi-Fi, the
+hotspot's password and radio settings, and the cellular APN and credentials. Those values
+are copied key by key into 2027's NetworkManager keyfiles, so everything else in them
+stays as the 2027 image ships it. Runs once, before NetworkManager starts.
+"""
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+OLD_UPPER = Path(os.environ.get("TSOS_MIGRATE_OLD_UPPER", "/media/root-rw/overlay"))
+NEW_ROOT = Path(os.environ.get("TSOS_MIGRATE_NEW_ROOT", "/"))
+MARKER = NEW_ROOT / "var/lib/tsos/migrated-from-2026"
+CONNECTIONS = Path("etc/NetworkManager/system-connections")
+
+# keyfile section -> keys, per connection (the fields 2026 tsconfig writes)
+FIELDS = {
+    "station": {
+        "connection": ["autoconnect"],
+        "wifi": ["ssid"],
+        "wifi-security": ["key-mgmt", "psk", "psk-flags"],
+    },
+    "hotspot": {
+        "wifi": ["band", "channel", "channel-width", "hidden"],
+        "wifi-security": ["psk", "psk-flags"],
+    },
+    "cellular": {
+        "gsm": ["apn", "username", "password", "password-flags", "pin", "pin-flags"],
+    },
+}
+
+
+def read_keyfile(path: Path) -> dict:
+    """Parse a NetworkManager keyfile into {section: {key: value}} (values verbatim)."""
+    sections: dict = {}
+    current = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            current = sections.setdefault(s[1:-1], {})
+        elif current is not None and "=" in s and not s.startswith(("#", ";")):
+            key, value = s.split("=", 1)
+            current[key.strip()] = value
+    return sections
+
+
+def set_keys(text: str, values: dict) -> str:
+    """Set {section: {key: value}} in keyfile text, touching only those lines."""
+    lines = text.splitlines()
+    for section, keys in values.items():
+        header = f"[{section}]"
+        try:
+            start = next(i for i, line in enumerate(lines) if line.strip() == header)
+        except StopIteration:
+            if lines and lines[-1].strip():
+                lines.append("")
+            lines.append(header)
+            start = len(lines) - 1
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].strip().startswith("[")), len(lines))
+        for key, value in keys.items():
+            for i in range(start + 1, end):
+                if "=" in lines[i] and lines[i].split("=", 1)[0].strip() == key:
+                    lines[i] = f"{key}={value}"
+                    break
+            else:
+                # insert after the section's last non-empty line
+                pos = end
+                while pos > start + 1 and not lines[pos - 1].strip():
+                    pos -= 1
+                lines.insert(pos, f"{key}={value}")
+                end += 1
+    return "\n".join(lines) + "\n"
+
+
+def write_atomic(path: Path, text: str) -> None:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+
+
+def migrate() -> int:
+    old_dir = OLD_UPPER / CONNECTIONS
+    new_dir = NEW_ROOT / CONNECTIONS
+    carried = 0
+    for name, sections in FIELDS.items():
+        old = old_dir / f"{name}.nmconnection"
+        new = new_dir / f"{name}.nmconnection"
+        # Only files the 2026 station changed are in its upper layer; a deleted file is an
+        # overlayfs whiteout (a character device), which is skipped as well
+        if not old.is_file() or not new.is_file():
+            continue
+        old_values = read_keyfile(old)
+        values = {
+            section: {k: old_values[section][k] for k in keys if k in old_values.get(section, {})}
+            for section, keys in sections.items()
+        }
+        values = {s: kv for s, kv in values.items() if kv}
+        if not values:
+            continue
+        write_atomic(new, set_keys(new.read_text(encoding="utf-8"), values))
+        keys = ", ".join(f"{s}.{k}" for s, kv in values.items() for k in kv)
+        print(f"{name}: carried over {keys}")
+        carried += 1
+    return carried
+
+
+def main() -> int:
+    if MARKER.exists():
+        return 0
+    if not (OLD_UPPER / "etc").is_dir():
+        print(f"No 2026 upper layer in {OLD_UPPER}, nothing to carry over")
+    else:
+        n = migrate()
+        print(f"Carried over the network settings of {n} connection(s) from {OLD_UPPER}")
+    MARKER.parent.mkdir(parents=True, exist_ok=True)
+    MARKER.touch()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

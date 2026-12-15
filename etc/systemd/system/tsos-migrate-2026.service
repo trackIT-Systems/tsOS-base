@@ -1,0 +1,15 @@
+[Unit]
+Description=Carry the network settings over from the 2026 release (first 2027 boot)
+Documentation=https://github.com/trackIT-Systems/tsOS-base/issues/69
+# The 2026 upper layer, only present on a station that updated in place from 2026
+ConditionPathIsDirectory=/media/root-rw/overlay/etc
+ConditionPathExists=!/var/lib/tsos/migrated-from-2026
+After=local-fs.target
+Before=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tsos-migrate-2026
+
+[Install]
+WantedBy=multi-user.target
