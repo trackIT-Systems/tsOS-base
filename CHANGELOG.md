@@ -7,6 +7,17 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+### Changed
+
+- tsupdate fc96445 ([#69](https://github.com/trackIT-Systems/tsOS-base/issues/69), [#71](https://github.com/trackIT-Systems/tsOS-base/issues/71)):
+  - the update to 2027 is taken automatically once a 2027 release is marked stable (never from a pre-release); it is one xz-compressed delta from the final 2026 release (`.tar.xz` update files)
+  - a new boot slot gets its release's kernel command line; only `systemd.hostname`, `timezone` and `cfg80211.ieee80211_regdom` carry over from the station (tsupdate#11). `tsupdate slot export` also keeps the release's default command line in `/usr/lib/tsos/boot-slot/cmdline.txt`
+
+### Fixed
+
+- tsupdate: a tryboot booted the old partition again on a Pi 3 or 4 when `config.txt` ended inside a model section such as tsOS-audio's `[pi5]`; the `cmdline=tryline.txt` entry now goes into an `[all]` section
+- tsupdate: `restore` of an image whose name has dots in the version (`…-2027.0.14.zip`) failed, and so did restoring from a local file
+
 ## [2026.12.2] - 2026-12-14
 
 Test release on the `release/2026` line with tsupdate's boot slot support, the base for the in-place update to 2027 ([#38](https://github.com/trackIT-Systems/tsOS-base/issues/38)). Its update file is the first to carry the new tsupdate to 2026 stations. Boot slots are tested by hand on Pi 3, Pi 4 (with WittyPi) and Pi 5; a fresh install of this image and the delta update to it are still to be tested ([#71](https://github.com/trackIT-Systems/tsOS-base/issues/71), [#73](https://github.com/trackIT-Systems/tsOS-base/issues/73)).
