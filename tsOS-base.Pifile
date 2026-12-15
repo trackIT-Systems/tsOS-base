@@ -99,7 +99,7 @@ RUN apt-get install -y rpiboot
 RUN apt-get install -y caddy
 
 # Install FileBrowser Quantum
-INSTALL 755 https://github.com/gtsteffaniak/filebrowser/releases/download/v1.5.6-stable/linux-arm64-filebrowser /usr/bin/filebrowser
+INSTALL 755 https://github.com/gtsteffaniak/filebrowser/releases/download/v1.5.8-stable/linux-arm64-filebrowser /usr/bin/filebrowser
 
 # Install mosquitto
 RUN apt-get install -y mosquitto mosquitto-clients
