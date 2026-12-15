@@ -193,6 +193,11 @@ RUN chmod 755 /usr/local/sbin/tsos-mosquitto-db-recover
 RUN chown root:root /usr/local/sbin/tsos-usb-data
 RUN chmod 755 /usr/local/sbin/tsos-usb-data
 
+# Applies a config bundle (*_config.zip) placed on the boot partition, early in boot - see docs/architecture.md.
+RUN chown root:root /usr/local/sbin/tsos-boot-config
+RUN chmod 755 /usr/local/sbin/tsos-boot-config
+RUN systemctl enable tsos-boot-config.service
+
 # Replaces the shell of emergency.service and rescue.service, reboots after 5 minutes - see docs/watchdog.md.
 RUN chown root:root /usr/local/sbin/tsos-emergency
 RUN chmod 755 /usr/local/sbin/tsos-emergency

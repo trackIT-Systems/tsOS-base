@@ -1,0 +1,21 @@
+[Unit]
+Description=Apply a config bundle (*_config.zip) from the boot partition
+Documentation=https://github.com/trackIT-Systems/tsOS-base/issues/81
+# Only when someone placed a bundle on the boot partition
+ConditionPathExistsGlob=/boot/firmware/*_config.zip
+DefaultDependencies=no
+After=local-fs.target
+# Before everything that reads what a bundle writes: hostname.sh (hotspot SSID from the
+# hotspot connection), userconf.txt, the network (hotspot, WireGuard) and the services
+Before=hostname-config.service userconfig.service network-pre.target NetworkManager.service sysinit.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tsos-boot-config
+StandardOutput=journal
+
+[Install]
+WantedBy=sysinit.target

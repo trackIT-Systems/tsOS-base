@@ -150,6 +150,7 @@ Key enabled services:
 - `devmon.service` (USB storage for `/data`, see [USB storage](#usb-storage))
 - `gpsd.service`
 - `chrony-wait.service` (holds `time-sync.target` until chrony has a source: NTP, GNSS or the RTC, without a timeout; see [time.md](time.md))
+- `tsos-boot-config.service` (applies a config bundle placed on the boot partition, before `hostname-config.service`; see [Config bundle on the boot partition](#config-bundle-on-the-boot-partition))
 - `hostname-config.service`
 - `repartition-cleanup.service`
 
@@ -170,6 +171,16 @@ Runtime configuration via `/boot/firmware/`:
 - `geolocation` - Static GPS coordinates
 
 The readout daemons are configured in `/etc` (root-owned, not on the boot partition): `/etc/smartsolar/smartsolar.yml` (`smartsolard`), `/etc/solarlife/solarlife.yml` (`solarlifed`) and `/etc/tsconfig/tstelemetry.yml` (`tstelemetry`).
+
+### Config bundle on the boot partition
+
+A station can be configured without connecting to it: copy a config bundle, the zip tsconfig or ecohub downloads (`<name>_config.zip`), onto the boot partition, e.g. with the SD card in a laptop. At the next boot [tsos-boot-config](../usr/local/sbin/tsos-boot-config) (`tsos-boot-config.service`, only started when a `*_config.zip` is there) applies it:
+
+- If there are several, only the one with the most recent modification time is applied; the others are removed without being applied.
+- `tsconfig zip --force --reboot forbid` checks the bundle as a whole: every file is parsed and validated, and nothing is written unless all of them pass, or if it holds a config for a service this device doesn't have. A valid bundle replaces the files on the station, even newer ones.
+- The zip is removed afterwards, applied or not (with macOS's `._<name>` file), so it never runs twice. A rejected bundle leaves the unit failed.
+- The result, with tsconfig's log, goes to `tsconfig-boot.txt` on the boot partition and to the journal.
+- It runs early, as root, before `hostname-config.service`, `userconfig.service` and the network, so the new password, hotspot and WireGuard settings and the services' configs take effect in the same boot. If the bundle changed `cmdline.txt` (hostname, timezone, regulatory domain), which only takes effect with the kernel command line, the station reboots once.
 
 ## Network Stack
 

@@ -1,0 +1,94 @@
+#!/bin/bash
+# Applies a tsconfig config bundle that was copied onto the boot partition, so a station can be
+# configured by putting its SD card into a laptop (tsOS-base#81). Runs early in boot as root
+# (tsos-boot-config.service), before the units that read the configuration.
+#
+# - Every *_config.zip on the boot partition is a candidate (the name tsconfig gives a downloaded
+#   bundle). The newest one (modification time) is applied, the others are removed unapplied.
+# - The bundle goes through `tsconfig zip`: every file is parsed and validated, and nothing is
+#   written unless all of them pass. --force: a placed bundle wins over newer files on the station.
+# - The zip is removed afterwards, applied or not, so it is never applied twice and a broken
+#   bundle cannot cause a reboot loop. macOS's AppleDouble file (._<name>) goes with it.
+# - The result goes to tsconfig-boot.txt on the boot partition, for whoever pulls the card again,
+#   and to the journal.
+# - Reboots once if the bundle changed cmdline.txt (hostname, timezone, regulatory domain take
+#   effect only with the kernel command line); otherwise the boot continues without a reboot.
+set -u -o pipefail
+
+BOOT=/boot/firmware
+REPORT="$BOOT/tsconfig-boot.txt"
+TSCONFIG=/usr/local/bin/tsconfig
+
+shopt -s nullglob
+
+# Candidates, newest first. Hidden files (macOS's ._*_config.zip) don't match the glob.
+candidates=()
+while IFS=$'\t' read -r _ path; do
+    candidates+=("$path")
+done < <(for f in "$BOOT"/*_config.zip; do [ -f "$f" ] && printf '%s\t%s\n' "$(stat -c %Y "$f")" "$f"; done | sort -rn -k1,1)
+
+if [ ${#candidates[@]} -eq 0 ]; then
+    echo "No config bundle on the boot partition"
+    exit 0
+fi
+
+bundle=${candidates[0]}
+report=$(mktemp)
+trap 'rm -f "$report"' EXIT
+
+log() {
+    echo "$*"
+    echo "$*" >>"$report"
+}
+
+remove() {
+    rm -f -- "$1" "$(dirname -- "$1")/._$(basename -- "$1")"
+}
+
+# The cmdline.txt files the firmware may read: the top-level one and those of the boot slots
+cmdline_sum() {
+    cat "$BOOT"/cmdline.txt "$BOOT"/slot-*/cmdline.txt 2>/dev/null | sha256sum
+}
+
+log "tsOS config bundle from the boot partition, $(date -Is)"
+log "Station: $(cat /etc/hostname 2>/dev/null), $(. /etc/os-release && echo "$PRETTY_NAME")"
+log "Bundle: $(basename -- "$bundle") ($(date -Is -r "$bundle"))"
+for other in "${candidates[@]:1}"; do
+    log "Not applied, older: $(basename -- "$other") ($(date -Is -r "$other"))"
+done
+log ""
+
+before=$(cmdline_sum)
+
+# tsconfig logs to the journal when started by systemd (JOURNAL_STREAM); without it, it writes
+# plain lines to stderr, which go into the report and, through stdout, into the journal as well.
+env -u JOURNAL_STREAM "$TSCONFIG" zip --force --reboot forbid "$bundle" 2>&1 | tee -a "$report"
+status=${PIPESTATUS[0]}
+
+for f in "${candidates[@]}"; do
+    remove "$f"
+done
+
+log ""
+if [ "$status" -eq 0 ]; then
+    log "Result: applied, and $(basename -- "$bundle") removed from the boot partition"
+else
+    log "Result: NOT applied (tsconfig exit code $status), no changes were made; $(basename -- "$bundle") removed from the boot partition"
+fi
+
+reboot=no
+if [ "$status" -eq 0 ] && [ "$(cmdline_sum)" != "$before" ]; then
+    reboot=yes
+    log "cmdline.txt changed: rebooting once so that it takes effect"
+fi
+
+cp "$report" "$REPORT.tmp" && mv -f "$REPORT.tmp" "$REPORT"
+sync
+
+if [ "$reboot" = yes ]; then
+    # The reboot stops this unit while it may still be running: that SIGTERM is expected, not a failure
+    trap 'exit 0' TERM
+    systemctl --no-block reboot
+fi
+# A rejected bundle leaves the unit failed, so it shows up in `systemctl --failed`; the boot goes on
+[ "$status" -eq 0 ]

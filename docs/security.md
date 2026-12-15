@@ -62,6 +62,30 @@ target config class's own `validate()` as root instead of trusting the unprivile
 `WireguardConfig.validate()` rejects `PreUp`/`PostUp`/`PreDown`/`PostDown`/`SaveConfig`
 ([wireguard.py](../usr/local/src/tsconfig/app/configs/wireguard.py)).
 
+### Config bundle on the boot partition
+
+A `*_config.zip` placed on the boot partition is applied at the next boot by
+[tsos-boot-config](../usr/local/sbin/tsos-boot-config), as root, through `tsconfig zip --force`
+([architecture.md](architecture.md#config-bundle-on-the-boot-partition)). A bundle is full control
+of the station: it can set `authorized_keys`, `userconf.txt` (`pi`'s password),
+`hotspot.nmconnection`, `wireguard.conf`, `tsupdate.yml` and `cmdline.txt`.
+
+- **No new way in.** Writing to the boot partition already needs root on the station or the SD
+  card in hand, and either is already full control: the same files can be edited there directly,
+  and `cmdline.txt` (`init=/bin/sh`) is a root shell ("Physical access is root" under Known
+  weaknesses). The bundle only makes the usual way convenient.
+- **Checked as a whole.** The bundle goes through the same checks as an upload in tsconfig: only
+  known file names, every file parsed and validated by its config class (e.g. no
+  `PostUp`/`PreUp` in `wireguard.conf`, only `pi:<sha512-crypt>` in `userconf.txt`), no config for
+  a service the device lacks. If one file fails, nothing is written.
+- **Applied once.** The zip is removed after the attempt, whether it was applied or not, so a
+  bundle left on a card is not re-applied at every boot, e.g. over changes made later in
+  tsconfig, and a rejected bundle cannot cause a reboot loop.
+- **Visible.** What was applied or why it was rejected is written to `tsconfig-boot.txt` on the
+  boot partition and to the journal; a rejected bundle leaves `tsos-boot-config.service` failed.
+- `--force` lets a placed bundle replace files that are newer on the station: whoever placed it
+  meant it.
+
 ## Service control
 
 There is no sudoers file. Each privileged capability uses the gate native to what it controls,
@@ -133,9 +157,10 @@ is `app.privileged.ops`'s. Notes:
 - *Not setuid:* the wrapper is a shell script, and Linux ignores the setuid bit on scripts.
 - *Headless works:* `pkexec` checks a `unix-process` subject before any session/agent lookup,
   and with an unconditional `YES` no authentication challenge (which would need a session) occurs.
-- *Build time:* the Pifile's `tsconfig zip` step runs as root in a chroot with no `polkitd`, so
-  `run_privileged_op()` calls the op in-process when `euid == 0`. `tsconfig.service` never runs as
-  root, so only the build uses this path.
+- *Build time and boot:* the Pifile's `tsconfig zip` step runs as root in a chroot with no `polkitd`,
+  so `run_privileged_op()` calls the op in-process when `euid == 0`. `tsos-boot-config` uses the
+  same path at boot (see "Config bundle on the boot partition"). `tsconfig.service` never runs as
+  root, so only these two use it.
 - `polkitd` and `pkexec` are installed explicitly; they are not in the base image.
 
 ## Accounts & credentials
