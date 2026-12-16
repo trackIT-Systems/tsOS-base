@@ -10,7 +10,14 @@
 # PSK-SHA256 in the running wpa_supplicant and restart the access point twice
 # (a few seconds, NetworkManager keeps the connection activated).
 #
-# See https://github.com/trackIT-Systems/tsOS-base/issues/17 and #19.
+# The image's profile is WPA2-only (proto=rsn), but a station updated in place
+# can keep an older copy with proto=rsn;wpa; in the overlay's upper layer:
+# hostname.sh edits the SSID with `sed -i` at every boot, which copies the
+# file up. That copy hides the image's profile, and the WPA/WPA2 mixed mode
+# keeps iPhones out. So also drop WPA1 here, in the running access point;
+# the profile file (and an operator's hotspot password) stays untouched.
+#
+# See https://github.com/trackIT-Systems/tsOS-base/issues/17, #19 and #57.
 
 IFACE="$1"
 ACTION="$2"
@@ -25,16 +32,22 @@ for id in $(wpa list_networks 2>/dev/null | awk 'NR > 1 { print $1 }'); do
     [ "$(wpa get_network "$id" mode)" = "2" ] || continue
 
     key_mgmt=$(wpa get_network "$id" key_mgmt)
+    proto=$(wpa get_network "$id" proto)
     pmf=$(wpa get_network "$id" ieee80211w)
-    case "$key_mgmt" in *WPA-PSK-SHA256*) ;; *) exit 0 ;; esac
     [ "$pmf" = "0" ] || exit 0
+    fix_key=false
+    fix_proto=false
+    case "$key_mgmt" in *WPA-PSK-SHA256*) fix_key=true ;; esac
+    [ "$proto" = "RSN" ] || fix_proto=true
+    $fix_key || $fix_proto || exit 0
 
-    logger -t hotspot-wpa2 "$IFACE: key_mgmt '$key_mgmt' without PMF, restarting access point with WPA-PSK"
+    logger -t hotspot-wpa2 "$IFACE: key_mgmt '$key_mgmt' proto '$proto' without PMF, restarting access point as WPA2-PSK"
     wpa disable_network "$id" >/dev/null
-    wpa set_network "$id" key_mgmt WPA-PSK >/dev/null
+    $fix_key && wpa set_network "$id" key_mgmt WPA-PSK >/dev/null
+    $fix_proto && wpa set_network "$id" proto RSN >/dev/null
     wpa enable_network "$id" >/dev/null
     # brcmfmac (BCM4345/6, Raspberry Pi 4) advertises the security settings
-    # of the previous start, so restart once more for WPA-PSK to take effect.
+    # of the previous start, so restart once more for them to take effect.
     sleep 1
     wpa disable_network "$id" >/dev/null
     sleep 1
