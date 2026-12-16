@@ -7,6 +7,10 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+### Changed
+
+- tsupdate 2026.12.1: the same code as before (fc96445), released with its version in `pyproject.toml`; `tsupdate --version` showed 2025.12.1
+
 ### Fixed
 
 - `envsense.service` starts only when `/boot/firmware/envsense.yml` exists. An update in place does not touch the boot partition, so a station updated from a release without envsense (2026.5.2) has no config; `envsensed` exited and was restarted every 6 seconds, forever. The file is in the boot partition of new images; on an updated station envsense stays off until a config is placed there
