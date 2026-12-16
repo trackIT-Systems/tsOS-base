@@ -70,23 +70,26 @@ jobs:
           token: ${{ secrets.TSDEPLOY_REPO_READ }}
 
       - name: Run tsOS-base.Pifile
-        uses: Nature40/pimod@v0.11.0
+        uses: Nature40/pimod@v0.12.1
         env:
           TSOS_ROOT_PASSWORD: ${{ secrets.TSOS_ROOT_PASSWORD }}
         with:
           pifile: tsOS-base.Pifile
+          bmap: true
 
       - name: Package tsOS-base-arm64-${{github.ref_name}}.zip
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           mv tsOS-base-arm64.img tsOS-base-arm64-${{github.ref_name}}.img
+          # bmaptool finds the block map by the image's name, so it is renamed along
+          mv tsOS-base-arm64.img.bmap tsOS-base-arm64-${{github.ref_name}}.img.bmap
           zip tsOS-base-arm64-${{github.ref_name}}.zip tsOS-base-arm64-${{github.ref_name}}.img
 
-      - name: Upload Release tsOS-base-arm64-${{github.ref_name}}.zip
+      - name: Upload Release tsOS-base-arm64-${{github.ref_name}}.zip and .img.bmap
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload ${{github.ref_name}} tsOS-base-arm64-${{github.ref_name}}.zip
+        run: gh release upload ${{github.ref_name}} tsOS-base-arm64-${{github.ref_name}}.zip tsOS-base-arm64-${{github.ref_name}}.img.bmap
 
       - name: Get latest stable release
         id: get_latest_release
@@ -130,7 +133,7 @@ jobs:
 
       - name: Generate update file with pidiff
         if: steps.get_latest_release.outputs.latest_release != '' && steps.check_baseline.outputs.skip_delta != 'true'
-        uses: Nature40/pimod/pidiff@v0.11.0
+        uses: Nature40/pimod/pidiff@v0.12.1
         with:
           base_image: tsOS-base-arm64-${{ steps.get_latest_release.outputs.latest_release }}.img
           updated_image: tsOS-base-arm64-${{ github.ref_name }}.img
@@ -159,7 +162,7 @@ jobs:
 
       - name: Generate the update from the final 2026 release with pidiff
         if: env.MIGRATION_BASE != ''
-        uses: Nature40/pimod/pidiff@v0.11.0
+        uses: Nature40/pimod/pidiff@v0.12.1
         with:
           base_image: tsOS-base-arm64-${{ env.MIGRATION_BASE }}.img
           updated_image: tsOS-base-arm64-${{ github.ref_name }}.img

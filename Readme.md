@@ -22,7 +22,7 @@ The root filesystem is read-only with a persistent overlay. Partition layout, ov
 
 Images are published in [GitHub Releases](https://github.com/trackIT-Systems/tsOS-base/releases). The arm64 image runs on Raspberry Pi 3 and newer.
 
-Flash with Raspberry Pi Imager or `dd`. Default hostname is `tsos-default-name` ([boot/firmware/cmdline.txt](boot/firmware/cmdline.txt)).
+Flash with Raspberry Pi Imager or `dd`. Each release also has a block map (`.img.bmap`), so `bmaptool copy` (and tsflash) only write the blocks that hold data: unzip the image next to its `.img.bmap` and run `bmaptool copy tsOS-base-arm64-<version>.img /dev/sdX`. Default hostname is `tsos-default-name` ([boot/firmware/cmdline.txt](boot/firmware/cmdline.txt)).
 
 ## First access
 

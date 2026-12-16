@@ -61,10 +61,12 @@ In CI, the cache starts empty on every run.
 ## CI/CD
 
 GitHub Actions builds on tag push:
-- Uses `Nature40/pimod@v0.11.0` action
-- Builds the arm64 image
+- Uses `Nature40/pimod@v0.12.1` action
+- Builds the arm64 image and its block map (`.img.bmap`, pimod's `bmap` input)
 - Packages the image as a `.zip` file
-- Uploads to GitHub Releases
+- Uploads the `.zip` and the `.img.bmap` to GitHub Releases
+
+Local builds don't create a block map: bmaptool can't see the image's holes through Docker Desktop's file sharing.
 
 See `.github/workflows/build.yml` for details.
 

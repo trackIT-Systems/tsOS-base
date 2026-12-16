@@ -1,6 +1,6 @@
 services:
   pimod:
-    image: nature40/pimod:v0.11.0
+    image: nature40/pimod:v0.12.1
     privileged: true
     tty: true
     volumes:
