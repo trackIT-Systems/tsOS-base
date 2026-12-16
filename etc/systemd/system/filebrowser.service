@@ -24,6 +24,9 @@ NoNewPrivileges=yes
 # SQLite database (see /etc/filebrowser/filebrowser.yml) and never reads it.
 ExecStartPre=/bin/rm -f /var/lib/filebrowser/database.db
 ExecStart=/usr/bin/filebrowser -c /etc/filebrowser/filebrowser.yml
+# pi's listing order (newest first), which filebrowser.yml cannot set. A
+# failure only leaves the order at Filebrowser's default (by name).
+ExecStartPost=-/usr/local/sbin/tsos-filebrowser-defaults
 Restart=always
 RestartSec=10s
 

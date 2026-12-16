@@ -1,0 +1,60 @@
+#!/usr/bin/python3
+"""Give pi's Filebrowser account the tsOS listing order: newest first.
+
+Filebrowser takes most listing defaults from userDefaults in
+/etc/filebrowser/filebrowser.yml, but not the sort order: a new account has
+none, and the web UI then sorts by name. Run after filebrowser.service has
+started (ExecStartPost), this asks Filebrowser for pi's account, which also
+creates it like a first login, and sets the sort order to modification time,
+descending, while it has none. Once pi picks an order in the web UI it is
+never changed again.
+
+It talks to Filebrowser on loopback with the X-Forwarded-User header that
+Caddy sends after tsconfig's login (see etc/caddy/Caddyfile).
+"""
+
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+
+BASE = "http://127.0.0.1:8080/data/api/users"
+HEADERS = {"X-Forwarded-User": "pi"}
+SORTING = {"by": "modified", "asc": False}
+
+
+def request(method, url, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    headers = dict(HEADERS)
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        payload = resp.read()
+    return json.loads(payload) if payload else None
+
+
+def main():
+    # Filebrowser indexes /data before it listens; give it up to a minute.
+    for _ in range(60):
+        try:
+            user = request("GET", BASE + "?username=self")
+            break
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, ConnectionError):
+            time.sleep(1)
+    else:
+        print("filebrowser did not answer on 127.0.0.1:8080", file=sys.stderr)
+        return 1
+
+    if (user.get("sorting") or {}).get("by"):
+        return 0
+    request("PATCH", BASE + "?username=pi", {"which": ["sorting"], "data": {"sorting": SORTING}})
+    print("set pi's listing order to newest first")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

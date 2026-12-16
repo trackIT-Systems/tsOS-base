@@ -189,6 +189,10 @@ RUN chmod 755 /usr/local/sbin/tsos-bluetooth-address
 RUN chown root:root /usr/local/sbin/tsos-mosquitto-db-recover
 RUN chmod 755 /usr/local/sbin/tsos-mosquitto-db-recover
 
+# Sets pi's Filebrowser listing order to newest first (ExecStartPost of filebrowser.service).
+RUN chown root:root /usr/local/sbin/tsos-filebrowser-defaults
+RUN chmod 755 /usr/local/sbin/tsos-filebrowser-defaults
+
 # Checks, mounts and binds USB drives on /data for devmon, formats them for tsconfig - see docs/architecture.md.
 RUN chown root:root /usr/local/sbin/tsos-usb-data
 RUN chmod 755 /usr/local/sbin/tsos-usb-data
