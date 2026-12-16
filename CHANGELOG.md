@@ -9,10 +9,13 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ### Changed
 
+- vedirect_dump 2026.12.1: a VE.Direct block whose checksum does not match is dropped. vedirect_m8 kept its fields and returned them with the next valid block, so Victron readings had keys like `\x00LOAD` and values like 1.288 V for 12.88 V (5–55 % of the readings a day on hlnug-apus-fuldakass1)
+- tsconfig 3b885cf: the BLE gateway stays up while the Bluetooth adapter cannot be powered (blocked by rfkill), instead of being restarted by the systemd watchdog every 2 minutes
 - tsupdate 2026.12.1: the same code as before (fc96445), released with its version in `pyproject.toml`; `tsupdate --version` showed 2025.12.1
 
 ### Fixed
 
+- Bluetooth is unblocked (rfkill) before bluetoothd starts. systemd-rfkill restores a saved soft block at every boot, so a station whose Bluetooth was blocked once kept it off for good, without the BLE gateway or SolarLife
 - `envsense.service` starts only when `/boot/firmware/envsense.yml` exists. An update in place does not touch the boot partition, so a station updated from a release without envsense (2026.5.2) has no config; `envsensed` exited and was restarted every 6 seconds, forever. The file is in the boot partition of new images; on an updated station envsense stays off until a config is placed there
 
 ## [2026.12.4] - 2026-12-16
