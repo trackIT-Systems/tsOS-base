@@ -2,6 +2,9 @@
 Description=envsensed environmental sensor daemon
 After=network-online.target
 Wants=network-online.target
+# The config is on the boot partition, which an update in place does not touch: a station updated
+# from a release without envsense has none, and envsensed would exit and be restarted forever
+ConditionPathExists=/boot/firmware/envsense.yml
 
 [Service]
 Type=simple

@@ -7,6 +7,10 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+### Fixed
+
+- `envsense.service` starts only when `/boot/firmware/envsense.yml` exists. An update in place does not touch the boot partition, so a station updated from a release without envsense (2026.5.2) has no config; `envsensed` exited and was restarted every 6 seconds, forever. The file is in the boot partition of new images; on an updated station envsense stays off until a config is placed there
+
 ## [2026.12.4] - 2026-12-16
 
 Intended final release of the 2026 line ([#56](https://github.com/trackIT-Systems/tsOS-base/issues/56), [#66](https://github.com/trackIT-Systems/tsOS-base/issues/66)). Stations get it as an update in place; it brings the Wi-Fi and BLE fixes below and tsupdate's boot slot support, from which they later update to 2027 automatically, once a 2027 release is marked stable.
