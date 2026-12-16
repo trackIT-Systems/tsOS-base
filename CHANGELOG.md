@@ -7,6 +7,10 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+### Fixed
+
+- The hotspot is WPA2-only on stations updated in place, too. `hostname.sh` sets the SSID with `sed -i` at every boot, which copies `hotspot.nmconnection` into the overlay's upper layer; on a station that ran an image from before the WPA2-only profile, that copy kept `proto=rsn;wpa;` and hid the image's profile, so the hotspot stayed in WPA/WPA2 mixed mode and iPhones could not join. The dispatcher script `90-hotspot-wpa2` now also drops WPA1 in the running access point; the profile file and the hotspot password stay as they are ([#83](https://github.com/trackIT-Systems/tsOS-base/issues/83))
+
 ## [2026.12.3] - 2026-12-15
 
 Candidate for the final 2026 release, for the end-to-end test of the in-place update to 2027 ([#73](https://github.com/trackIT-Systems/tsOS-base/issues/73)): its tsupdate takes the one update across the security model boundary from a stable 2027 release.
