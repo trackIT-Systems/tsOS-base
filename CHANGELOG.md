@@ -7,6 +7,12 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+## [2026.12.4] - 2026-12-16
+
+Intended final release of the 2026 line ([#56](https://github.com/trackIT-Systems/tsOS-base/issues/56), [#66](https://github.com/trackIT-Systems/tsOS-base/issues/66)). Stations get it as an update in place; it brings the Wi-Fi and BLE fixes below and tsupdate's boot slot support, from which they later update to 2027 automatically, once a 2027 release is marked stable.
+
+Left out on purpose (they come with 2027): the security model (operator login, HTTPS, no sudo), standalone solar services and tstelemetry instead of mqttutil, Victron over BLE (2026 reads Victron over the VE.Direct cable), the robustness and logging fixes, the modem additions (E3372 modem mode, TRM200, gpsd) and the Raspberry Pi OS base update.
+
 ### Fixed
 
 - The hotspot is WPA2-only on stations updated in place, too. `hostname.sh` sets the SSID with `sed -i` at every boot, which copies `hotspot.nmconnection` into the overlay's upper layer; on a station that ran an image from before the WPA2-only profile, that copy kept `proto=rsn;wpa;` and hid the image's profile, so the hotspot stayed in WPA/WPA2 mixed mode and iPhones could not join. The dispatcher script `90-hotspot-wpa2` now also drops WPA1 in the running access point; the profile file and the hotspot password stay as they are ([#83](https://github.com/trackIT-Systems/tsOS-base/issues/83))
