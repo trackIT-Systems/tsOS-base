@@ -20,6 +20,9 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes
+# v1's BoltDB, left behind on stations updated in place. v2 starts on a new
+# SQLite database (see /etc/filebrowser/filebrowser.yml) and never reads it.
+ExecStartPre=/bin/rm -f /var/lib/filebrowser/database.db
 ExecStart=/usr/bin/filebrowser -c /etc/filebrowser/filebrowser.yml
 Restart=always
 RestartSec=10s

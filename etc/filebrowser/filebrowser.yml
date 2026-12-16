@@ -1,8 +1,20 @@
-server:
+http:
   port: 8080
   listen: 127.0.0.1
   baseURL: "/data"
-  database: /var/lib/filebrowser/database.db
+  # Caddy runs on the same host. Its X-Forwarded-* (scheme, host, client IP)
+  # are honored only from loopback; Caddy overwrites the client's own values.
+  trustProxyHeaders: true
+  trustedProxies:
+    - 127.0.0.1
+    - ::1
+server:
+  # v2 keeps its state in SQLite. The v1 database (database.db, BoltDB) only
+  # held the proxy-created pi user and the token key, so it is not migrated
+  # (migrateFrom would also stop a fresh install from starting): pi is created
+  # again on the first login.
+  database:
+    path: /var/lib/filebrowser/filebrowser.sqlite
   cacheDir: /tmp/filebrowser
   disableUpdateCheck: true
   sources:
@@ -10,6 +22,12 @@ server:
       name: data
       config:
         defaultEnabled: true
+        defaultPermissions:
+          view: true
+          download: true
+          modify: true
+          create: true
+          delete: true
 # Authentication happens in front of this process: Caddy only forwards a request
 # after tsconfig has verified the caller against pi's Unix password (PAM) - the
 # session cookie for the web UI, HTTP Basic for WebDAV - and then names the
@@ -26,16 +44,3 @@ auth:
     proxy:
       enabled: true
       header: X-Forwarded-User
-http:
-  trustedHeaders:
-    - X-Forwarded-Proto
-    - X-Forwarded-Host
-    - X-Forwarded-For
-    - X-Real-IP
-userDefaults:
-  account:
-    permissions:
-      modify: true
-      create: true
-      delete: true
-      download: true

@@ -316,7 +316,7 @@ session, API, web shell and Filebrowser stay `pi`-level. Log lines record which 
 
 ### Filebrowser and WebDAV
 
-[Filebrowser Quantum](https://github.com/gtsteffaniak/filebrowser) v1.5.8 serves `/data` at
+[Filebrowser Quantum](https://github.com/gtsteffaniak/filebrowser) v2.1.0 serves `/data` at
 `/data/` and WebDAV at **`/data/dav/data/`**. It doesn't check passwords: it uses
 `auth.methods.proxy` and trusts `X-Forwarded-User` from Caddy
 ([filebrowser.yml](../etc/filebrowser/filebrowser.yml), whose comments list the configuration
