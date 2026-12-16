@@ -7,6 +7,10 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+## [2026.12.5] - 2026-12-16
+
+Intended final release of the 2026 line ([#56](https://github.com/trackIT-Systems/tsOS-base/issues/56), [#66](https://github.com/trackIT-Systems/tsOS-base/issues/66)), with fixes for what the field test of 2026.12.4 on two customer stations showed. Stations get it as an update in place, from 2026.5.2 or 2026.12.4.
+
 ### Changed
 
 - vedirect_dump 2026.12.1: a VE.Direct block whose checksum does not match is dropped. vedirect_m8 kept its fields and returned them with the next valid block, so Victron readings had keys like `\x00LOAD` and values like 1.288 V for 12.88 V (5–55 % of the readings a day on hlnug-apus-fuldakass1)
