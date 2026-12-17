@@ -2,6 +2,9 @@
 Description=envsensed environmental sensor daemon
 After=network-online.target
 Wants=network-online.target
+# The config is on the boot partition, which an update in place does not touch: a station updated
+# from a release without envsense has none, and envsensed would exit and be restarted forever
+ConditionPathExists=/boot/firmware/envsense.yml
 # Measurements need a trusted clock: no start before time-sync.target (see docs/time.md)
 After=time-sync.target
 Requires=time-sync.target
