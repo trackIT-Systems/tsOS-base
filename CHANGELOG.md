@@ -7,9 +7,16 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+### Added
+
+- `/usr/lib/tsos/versions.json`: the tsOS release (also the base release of a variant image, which `/etc/os-release` no longer names) and the version and commit of every service in `/usr/local/src`, written by `tsos-write-versions` at the end of the build; variants add theirs. tsconfig's telemetry collector `services` publishes it, and servers write each station's configs for these versions (tsconfig#31). Each release also has it as an asset (`tsOS-base-arm64-<tag>.versions.json`)
+- A release build fails if a pinned service (tsconfig, tsschedule) is not a release: its tag must equal `version` in its pyproject.toml and point at the pinned commit (`.github/check-release-tags.py`)
+- tsconfig's config schemas (`/usr/local/src/tsconfig/schema`) are installed next to tsconfig
+
 ### Changed
 
 - tsflash downloads images to `/data/tsflash/<host>/<URL path>` (e.g. `/data/tsflash/github.com/trackIT-Systems/...`) instead of `~/.cache/tsflash` on the root filesystem: `/etc/environment` sets `PIMOD_CACHE=/data/tsflash` for every login, and `tsconfig.service` reads it for the web shell. `--cache-dir` still overrides it
+- tsconfig 2027.0.1, the first of its 2027 series: config schemas by service version (tsconfig#31), the telemetry collector `services`, `lotekfsk.yml` as a config type
 
 **This release changes the root/pi privilege model - see [docs/security.md](docs/security.md).
 It ships as a reflash boundary: no delta update is published into it, existing devices keep

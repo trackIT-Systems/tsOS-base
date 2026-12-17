@@ -69,6 +69,9 @@ jobs:
           submodules: recursive
           token: ${{ secrets.TSDEPLOY_REPO_READ }}
 
+      - name: Check that every pinned service is a release
+        run: python3 .github/check-release-tags.py
+
       - name: Run tsOS-base.Pifile
         uses: Nature40/pimod@v0.12.1
         env:
@@ -84,12 +87,13 @@ jobs:
           # bmaptool finds the block map by the image's name, so it is renamed along
           mv tsOS-base-arm64.img.bmap tsOS-base-arm64-${{github.ref_name}}.img.bmap
           zip tsOS-base-arm64-${{github.ref_name}}.zip tsOS-base-arm64-${{github.ref_name}}.img
+          mv tsOS-base-arm64.versions.json tsOS-base-arm64-${{github.ref_name}}.versions.json
 
-      - name: Upload Release tsOS-base-arm64-${{github.ref_name}}.zip and .img.bmap
+      - name: Upload Release tsOS-base-arm64-${{github.ref_name}}.zip, .img.bmap and .versions.json
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload --clobber ${{github.ref_name}} tsOS-base-arm64-${{github.ref_name}}.zip tsOS-base-arm64-${{github.ref_name}}.img.bmap
+        run: gh release upload --clobber ${{github.ref_name}} tsOS-base-arm64-${{github.ref_name}}.zip tsOS-base-arm64-${{github.ref_name}}.img.bmap tsOS-base-arm64-${{github.ref_name}}.versions.json
 
       - name: Get latest stable release
         id: get_latest_release

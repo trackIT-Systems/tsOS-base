@@ -1,0 +1,78 @@
+#!/usr/bin/python3
+"""Write /usr/lib/tsos/versions.json: the tsOS release and every service of the image.
+
+Run while the image is built, at the end of each Pifile: tsOS-base writes the
+base release and its services, a variant (audio, vhf, fsk) adds its release and
+its services to the base's file. /etc/os-release only names the last image, so
+the base release is kept here.
+
+    {"base": {"version": "2027.0.20", "commit": "..."},
+     "variant": {"id": "vhf", "version": "2027.0.20", "commit": "..."},
+     "services": {"pyradiotracking": {"version": "0.5.2", "commit": "..."}, ...}}
+
+A service is a folder below /usr/local/src, named like its repository. Its
+version is `version` in its pyproject.toml: every pinned commit is a release
+whose tag equals that version (.github/check-release-tags.py, tsconfig#31).
+tsconfig's telemetry collector `services` publishes the services, and servers
+write each station's configs for these versions.
+"""
+
+import json
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+MANIFEST = Path("/usr/lib/tsos/versions.json")
+SOURCES = Path("/usr/local/src")
+OS_RELEASE = Path("/etc/os-release")
+
+
+def os_release() -> dict[str, str]:
+    values = {}
+    for line in OS_RELEASE.read_text().splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            values[key] = value.strip().strip('"')
+    return values
+
+
+def service(path: Path) -> dict[str, str | None]:
+    version = None
+    try:
+        version = tomllib.loads((path / "pyproject.toml").read_text())["project"]["version"]
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        pass
+    commit = subprocess.run(
+        ["git", "-C", str(path), "rev-parse", "HEAD"], capture_output=True, text=True, check=False
+    ).stdout.strip()
+    return {"version": version, "commit": commit or None}
+
+
+def main() -> int:
+    release = os_release()
+    image = {"version": release.get("VERSION_ID"), "commit": release.get("VERSION_COMMIT")}
+    variant = release.get("VARIANT_ID", "base")
+    if variant == "base":
+        manifest = {"base": image, "variant": None, "services": {}}
+    else:
+        try:
+            manifest = json.loads(MANIFEST.read_text())
+        except FileNotFoundError:
+            print(f"{MANIFEST} is missing: build {variant} on a tsOS-base that writes it", file=sys.stderr)
+            return 1
+        manifest["variant"] = {"id": variant, **image}
+
+    for path in sorted(SOURCES.iterdir()):
+        if path.is_dir() and (path / ".git").exists():
+            manifest["services"][path.name] = service(path)
+    manifest["services"] = dict(sorted(manifest["services"].items()))
+
+    MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+    MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n")
+    print(json.dumps(manifest, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

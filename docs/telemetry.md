@@ -55,6 +55,7 @@ The charge controller daemons publish in the same style: CSV, JSON and CBOR with
 | `modem` | 3600 s | `manufacturer`, `model`, `hardware_revision`, `imei`, `signal_strength_dbm`, `signal_strength_percent`, `access_technology`, `state`, `operator_name`, `ip_addresses`, `sim_iccid`, `sim_operator`, `sim_imsi`. Nothing is sent when there is no modem |
 | `configs` | 3600 s | `file`, `present`, `mtime`, `size`. One message per configuration file tsconfig knows |
 | `release` | 3600 s | `name`, `variant`, `version`, `codename`, `commit` (from `/etc/os-release`), `kernel`, `tsconfig` |
+| `services` | 3600 s | `service`, `version`, `commit`. One message per service of the image, from `/usr/lib/tsos/versions.json` (written by `tsos-write-versions` when the image is built); servers write each station's configs for these versions (tsconfig#31). Skipped on images without the file |
 | `journalstats` | 600 s | `unit`, `level`, `entries`, `dropped`. One message per unit and level that logged in the interval; `dropped` counts what the journal limits held back (see [Logging](logging.md#counts)). Skipped when `journal.enabled` is off |
 
 At startup, a collector whose hardware or tool is missing is skipped with one log line, e.g. no WittyPi board, no `vcgencmd`, or no `mmcli`. A collector that fails while running logs a warning once, and again when the error changes. It logs once more when it works again.

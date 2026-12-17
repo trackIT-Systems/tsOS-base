@@ -440,6 +440,8 @@ RUN systemctl mask systemd-networkd-wait-online.service
 # itsdangerous) is for server mode and not installed.
 RUN apt-get install -y python3-fastapi python3-starlette python3-pydantic python3-anyio python3-uvicorn python3-websockets python3-jinja2 python3-python-multipart python3-yaml python3-psutil python3-httpx python3-cbor2 python3-paho-mqtt python3-pytimeparse python3-dbus python3-gi
 RUN python3 -m pip install --no-deps -e /usr/local/src/tsconfig
+# tsconfig's config schemas, a package of their own in tsconfig's schema/ (tsconfig#31)
+RUN python3 -m pip install --no-deps -e /usr/local/src/tsconfig/schema
 # root-owned build-time config (services list, feature flags); not on the operator-editable boot partition
 RUN mkdir -p /etc/tsconfig
 INSTALL usr/local/src/tsconfig/configs/tsconfig.yml /etc/tsconfig/tsconfig.yml
@@ -519,6 +521,11 @@ RUN ln -s /run/tslocation/geolocation /etc/geolocation
 
 # Enable i2s
 RUN sed -i 's/#dtparam=i2s=on/dtparam=i2s=on/' /boot/firmware/config.txt
+
+# The tsOS release and the version and commit of every service in /usr/local/src, for tsconfig's
+# telemetry collector `services` (tsconfig#31). Variants add theirs. The file is also a release asset.
+RUN tsos-write-versions
+EXTRACT /usr/lib/tsos/versions.json tsOS-base-arm64.versions.json
 
 # Boot slots (#38, #78): the kernel set lives in /boot/firmware/slot-rootfs/ and config.txt only
 # selects it (os_prefix), so an update switches kernel and root filesystem together. Variants append
