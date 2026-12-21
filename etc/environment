@@ -1,0 +1,7 @@
+# Read by pam_env at every login (SSH, console, su), whatever the shell;
+# tsconfig.service reads it too, for its web shell.
+#
+# tsflash downloads images into $PIMOD_CACHE (default ~/.cache/tsflash), at
+# <cache>/<host>/<URL path>: keep them on the data partition, not on the
+# root filesystem's overlay.
+PIMOD_CACHE=/data/tsflash

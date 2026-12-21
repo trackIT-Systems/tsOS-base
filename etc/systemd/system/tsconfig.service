@@ -15,6 +15,8 @@ Group=pi
 Nice=10
 Environment="TERM=xterm-256color"
 Environment="TSCONFIG_CONFIG_FILE=/etc/tsconfig/tsconfig.yml"
+# The login environment (PIMOD_CACHE for tsflash), for the web shell
+EnvironmentFile=-/etc/environment
 WorkingDirectory=/usr/local/src/tsconfig
 # Holds the session signing key (tmpfs): logins survive a restart of tsconfig, not a reboot
 RuntimeDirectory=tsconfig

@@ -7,6 +7,10 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+### Changed
+
+- tsflash downloads images to `/data/tsflash/<host>/<URL path>` (e.g. `/data/tsflash/github.com/trackIT-Systems/...`) instead of `~/.cache/tsflash` on the root filesystem: `/etc/environment` sets `PIMOD_CACHE=/data/tsflash` for every login, and `tsconfig.service` reads it for the web shell. `--cache-dir` still overrides it
+
 **This release changes the root/pi privilege model - see [docs/security.md](docs/security.md).
 It ships as a reflash boundary: no delta update is published into it, existing devices keep
 their previous model and are not patched; every device is reinstalled from scratch.**
