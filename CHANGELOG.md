@@ -9,6 +9,7 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ### Added
 
+- Each release has an SBOM of its image (`tsOS-base-arm64-<tag>.cdx.json`, CycloneDX, made with syft from the rootfs; UPX-packed binaries such as Filebrowser are scanned unpacked), so security scans can check it for known vulnerabilities without the image (#84). Its Debian packages carry the distro `tsos`; scan with `grype --distro debian:13`
 - `/usr/lib/tsos/versions.json`: the tsOS release (also the base release of a variant image, which `/etc/os-release` no longer names) and the version and commit of every service in `/usr/local/src`, written by `tsos-write-versions` at the end of the build; variants add theirs. tsconfig's telemetry collector `services` publishes it, and servers write each station's configs for these versions (tsconfig#31). Each release also has it as an asset (`tsOS-base-arm64-<tag>.versions.json`)
 - A release build fails if a pinned service (tsconfig, tsschedule) is not a release: its tag must equal `version` in its pyproject.toml and point at the pinned commit (`.github/check-release-tags.py`)
 - tsconfig's config schemas (`/usr/local/src/tsconfig/schema`) are installed next to tsconfig

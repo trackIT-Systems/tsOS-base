@@ -89,11 +89,58 @@ jobs:
           zip tsOS-base-arm64-${{github.ref_name}}.zip tsOS-base-arm64-${{github.ref_name}}.img
           mv tsOS-base-arm64.versions.json tsOS-base-arm64-${{github.ref_name}}.versions.json
 
-      - name: Upload Release tsOS-base-arm64-${{github.ref_name}}.zip, .img.bmap and .versions.json
+      # SBOM of the image's rootfs (#84), so security scans don't need the image. Debian packages
+      # are listed under distro `tsos` (ID in /etc/os-release): scan with `grype --distro debian:13`.
+      # File metadata is left out (half the size, no packages lost). UPX-packed binaries (Filebrowser)
+      # hide their Go build info, so syft sees unpacked copies at the same path, in an overlay over the
+      # read-only rootfs; the image is not changed.
+      - name: Generate the SBOM tsOS-base-arm64-${{github.ref_name}}.cdx.json
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          SYFT_VERSION: "1.58.0"
+          SYFT_FILE_METADATA_SELECTION: none
+        run: |
+          URL="https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}"
+          TARBALL="syft_${SYFT_VERSION}_linux_arm64.tar.gz"
+          curl -fsSLO "$URL/$TARBALL"
+          curl -fsSLO "$URL/syft_${SYFT_VERSION}_checksums.txt"
+          grep " $TARBALL\$" "syft_${SYFT_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$TARBALL" syft
+          rm -f "$TARBALL" "syft_${SYFT_VERSION}_checksums.txt"
+          sudo apt-get update -qq && sudo apt-get install -y -qq upx-ucl
+
+          # partition 2 is the rootfs; many files in it are root-only, so this runs as root
+          IMG="tsOS-base-arm64-${{github.ref_name}}.img"
+          SBOM="tsOS-base-arm64-${{github.ref_name}}.cdx.json"
+          START=$(partx -g -o START -n 2 "$IMG")
+          sudo IMG="$IMG" SBOM="$SBOM" START="$START" VERSION="${{github.ref_name}}" \
+            SYFT_FILE_METADATA_SELECTION="$SYFT_FILE_METADATA_SELECTION" bash -euo pipefail <<'EOF'
+          M=/mnt/sbom
+          mkdir -p $M/lower $M/upper $M/rootfs
+          mount -o ro,loop,offset=$((START * 512)) "$IMG" $M/lower
+          for dir in usr/bin usr/sbin usr/local/bin usr/local/sbin opt; do
+            [ -d "$M/lower/$dir" ] || continue
+            find "$M/lower/$dir" -type f -perm /111 -size +100k -print0 | while IFS= read -r -d '' f; do
+              head -c 4096 "$f" | grep -qa 'UPX!' || continue
+              rel=${f#$M/lower/}
+              mkdir -p "$M/upper/$(dirname "$rel")"
+              upx -d -q -o "$M/upper/$rel" "$f" >/dev/null && echo "unpacked /$rel"
+            done
+          done
+          mount -t overlay overlay -o ro,lowerdir=$M/upper:$M/lower $M/rootfs
+          ./syft scan dir:$M/rootfs --source-name tsOS-base --source-version "$VERSION" -o "cyclonedx-json=$SBOM"
+          umount $M/rootfs $M/lower
+          rm -rf $M
+          EOF
+          sudo chown "$(id -u):$(id -g)" "$SBOM"
+          rm -f syft
+          ls -l "$SBOM"
+
+      - name: Upload Release tsOS-base-arm64-${{github.ref_name}}.zip, .img.bmap, .versions.json and .cdx.json
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload --clobber ${{github.ref_name}} tsOS-base-arm64-${{github.ref_name}}.zip tsOS-base-arm64-${{github.ref_name}}.img.bmap tsOS-base-arm64-${{github.ref_name}}.versions.json
+        run: gh release upload --clobber ${{github.ref_name}} tsOS-base-arm64-${{github.ref_name}}.zip tsOS-base-arm64-${{github.ref_name}}.img.bmap tsOS-base-arm64-${{github.ref_name}}.versions.json tsOS-base-arm64-${{github.ref_name}}.cdx.json
 
       - name: Get latest stable release
         id: get_latest_release
