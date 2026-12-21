@@ -91,7 +91,9 @@ jobs:
 
       # SBOM of the image's rootfs (#84), so security scans don't need the image. Debian packages
       # are listed under distro `tsos` (ID in /etc/os-release): scan with `grype --distro debian:13`.
-      # File metadata is left out (half the size, no packages lost). UPX-packed binaries (Filebrowser)
+      # File metadata is left out (half the size, no packages lost). Only what is installed is listed
+      # (dpkg, Python metadata, binaries): `-declared` skips the lockfiles and workflow files in the
+      # source trees, which name packages that are not installed. UPX-packed binaries (Filebrowser)
       # hide their Go build info, so syft sees unpacked copies at the same path, in an overlay over the
       # read-only rootfs; the image is not changed.
       - name: Generate the SBOM tsOS-base-arm64-${{github.ref_name}}.cdx.json
@@ -128,7 +130,7 @@ jobs:
             done
           done
           mount -t overlay overlay -o ro,lowerdir=$M/upper:$M/lower $M/rootfs
-          ./syft scan dir:$M/rootfs --source-name tsOS-base --source-version "$VERSION" -o "cyclonedx-json=$SBOM"
+          ./syft scan dir:$M/rootfs --select-catalogers -declared --source-name tsOS-base --source-version "$VERSION" -o "cyclonedx-json=$SBOM"
           umount $M/rootfs $M/lower
           rm -rf $M
           EOF
