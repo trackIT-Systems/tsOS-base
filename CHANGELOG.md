@@ -16,7 +16,7 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 ### Changed
 
 - tsflash downloads images to `/data/tsflash/<host>/<URL path>` (e.g. `/data/tsflash/github.com/trackIT-Systems/...`) instead of `~/.cache/tsflash` on the root filesystem: `/etc/environment` sets `PIMOD_CACHE=/data/tsflash` for every login, and `tsconfig.service` reads it for the web shell. `--cache-dir` still overrides it
-- tsconfig 2027.0.1, the first of its 2027 series: config schemas by service version (tsconfig#31), the telemetry collector `services`, `lotekfsk.yml` as a config type
+- tsconfig 2027.0.2, its 2027 series: config schemas by service version (tsconfig#31), the telemetry collector `services`, `lotekfsk.yml` as a config type; `GET /api/configs/` also returns what the station runs (tsOS release and service versions), which ecohub's deploy asks before uploading (ecohub#417)
 
 **This release changes the root/pi privilege model - see [docs/security.md](docs/security.md).
 It ships as a reflash boundary: no delta update is published into it, existing devices keep
