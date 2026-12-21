@@ -50,8 +50,12 @@ CACHE /var/cache/apt/archives
 CACHE /root/.cache/pip
 
 # Remove what the base image brings but nothing uses: video tools, babel locale data,
-# remote access, PGP CLI and kernel headers (no DKMS)
-RUN apt-get purge -y --auto-remove mkvtoolnix python3-babel python-babel-localedata rpi-connect-lite sq '~nlinux-headers-'
+# remote access, PGP CLI and kernel headers (no DKMS); SMB mounts (cifs-utils, with samba's
+# libraries), cloud-init (was disabled anyway; user-data/network-config on the boot partition are
+# not read) and man pages. Fewer packages, fewer security fixes to track (#84). sudo stays: rpiboot
+# needs rpi-eeprom, which needs raspi-utils, which needs raspinfo, which needs sudo (pi has no
+# sudo rights, see docs/security.md).
+RUN apt-get purge -y --auto-remove mkvtoolnix python3-babel python-babel-localedata rpi-connect-lite sq '~nlinux-headers-' cifs-utils cloud-init rpi-cloud-init-mods man-db
 
 # Update OS and sources
 RUN apt-get update
@@ -316,7 +320,6 @@ RUN systemctl mask apt-daily-upgrade.timer
 RUN systemctl mask apt-daily.timer
 RUN systemctl mask apt-listchanges.timer
 RUN systemctl mask dpkg-db-backup.timer dpkg-db-backup.service
-RUN touch /etc/cloud/cloud-init.disabled
 
 # rebuild initramfs
 RUN update-initramfs -k all -u -v
@@ -521,6 +524,18 @@ RUN ln -s /run/tslocation/geolocation /etc/geolocation
 
 # Enable i2s
 RUN sed -i 's/#dtparam=i2s=on/dtparam=i2s=on/' /boot/firmware/config.txt
+
+# Remove the C development files the base image brings: tsOS-base ships no compiler, and a variant
+# that builds C tools installs build-essential itself. Late, so no install above pulls them back.
+RUN apt-get purge -y --auto-remove libc6-dev libc-dev-bin libcrypt-dev rpcsvc-proto make dpkg-dev
+RUN sh -c 'for p in cifs-utils cloud-init man-db libc6-dev make; do if dpkg -s $p >/dev/null 2>&1; then echo "$p is installed again"; exit 1; fi; done'
+
+# Security fixes only, no full upgrade (#84): upgrade the installed packages for which Debian's
+# security tracker knows a fixed vulnerability (debsecan). apt takes Raspberry Pi's patched
+# version where it has one. The kernel and firmware stay as shipped.
+RUN apt-get install -y debsecan
+RUN sh -c 'P=$(debsecan --suite trixie --only-fixed --format packages | grep -vE "^(linux-|raspi-firmware)"); echo "security upgrades:" $P; [ -z "$P" ] || apt-get install -y --only-upgrade $P'
+RUN apt-get purge -y --auto-remove debsecan
 
 # The tsOS release and the version and commit of every service in /usr/local/src, for tsconfig's
 # telemetry collector `services` (tsconfig#31). Variants add theirs. The file is also a release asset.
