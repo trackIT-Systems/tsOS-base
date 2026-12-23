@@ -9,6 +9,7 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ### Changed
 
+- tsconfig d64527c: the status page no longer loads the station on every poll. `/api/system-status` answers in a few milliseconds instead of about 0.57 s: it no longer blocks for 100 ms to measure CPU usage, and runs `tsupdate status` (a 0.5 s Python start) once instead of every 5 s. The page also loads the radiotracking and soundscapepipe configs once per refresh instead of twice. An open status page caused load spikes on a Pi 3B with radiotracking (TRACKER-51)
 - `mqttutil.conf` no longer reads a SolarLife charge controller. Without a fixed address, every station connected to whichever SolarLife controller was in range: VHF stations without one reported the controller of an audio station nearby under their own name, and that station lost its own readings (TRACKER-50). tsOS-audio, whose stations have SolarLife controllers, adds the task back. An update in place does not touch the boot partition, so on updated stations the task stays until it is removed from `/boot/firmware/mqttutil.conf`
 
 ## [2026.12.5] - 2026-12-16
