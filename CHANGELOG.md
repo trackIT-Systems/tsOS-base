@@ -7,6 +7,10 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+### Changed
+
+- `mqttutil.conf` no longer reads a SolarLife charge controller. Without a fixed address, every station connected to whichever SolarLife controller was in range: VHF stations without one reported the controller of an audio station nearby under their own name, and that station lost its own readings (TRACKER-50). tsOS-audio, whose stations have SolarLife controllers, adds the task back. An update in place does not touch the boot partition, so on updated stations the task stays until it is removed from `/boot/firmware/mqttutil.conf`
+
 ## [2026.12.5] - 2026-12-16
 
 Intended final release of the 2026 line ([#56](https://github.com/trackIT-Systems/tsOS-base/issues/56), [#66](https://github.com/trackIT-Systems/tsOS-base/issues/66)), with fixes for what the field test of 2026.12.4 on two customer stations showed. Stations get it as an update in place, from 2026.5.2 or 2026.12.4.
