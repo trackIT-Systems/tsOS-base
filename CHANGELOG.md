@@ -7,6 +7,10 @@ and this project uses [Calendar Versioning](https://calver.org/) (`YYYY.M.PATCH`
 
 ## [Unreleased]
 
+## [2026.12.6] - 2026-12-23
+
+Fix release of the 2026 line, from what the VHF test field in Schröck showed. Stations get it as an update in place, from 2026.5.2 or a later 2026 release.
+
 ### Changed
 
 - tsconfig d64527c: the status page no longer loads the station on every poll. `/api/system-status` answers in a few milliseconds instead of about 0.57 s: it no longer blocks for 100 ms to measure CPU usage, and runs `tsupdate status` (a 0.5 s Python start) once instead of every 5 s. The page also loads the radiotracking and soundscapepipe configs once per refresh instead of twice. An open status page caused load spikes on a Pi 3B with radiotracking (TRACKER-51)
